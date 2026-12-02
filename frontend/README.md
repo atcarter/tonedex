@@ -66,8 +66,9 @@ the host after `npm install`.
   ```
 
   A UI change commits its updated PNGs, so the pull request shows each screen
-  before and after. A `@playwright/test` bump changes the browsers and the
-  Docker image, so if its screens differ by more than the 1% of pixels the
-  comparison tolerates, run `npm run test:e2e:docker -- --update-snapshots` on
-  that branch. When CI fails, its `playwright-report` artifact holds the
+  before and after. Each comparison tolerates about 100 differing pixels per
+  screen. A `@playwright/test` bump changes the browsers and the Docker image,
+  so if its screens differ by more than that, run
+  `npm run test:e2e:docker -- --update-snapshots` on that branch. When CI
+  fails, its `playwright-report` artifact holds the
   HTML report, traces, and each screenshot's expected, actual and diff images.
