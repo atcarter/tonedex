@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-19
 **Status:** Accepted
-**Amended:** 2026-12-02 (the swipe uses Touch Events)
+**Amended:** 2026-12-02 (the swipe uses Touch Events; on phones Previous and Next sit in a bar at the bottom)
 
 ## Context
 
@@ -19,6 +19,7 @@ Moving from one Pokémon to the next meant going Back to the list and opening th
 - It replaces the history entry, so Back returns to the list in one step however many Pokémon were passed. Evolution links stay ordinary pushes.
 - It sets `state.neighbor` to the direction. `App.tsx`, which scrolls a new page to the top and moves focus to `<main>`, leaves focus where it is for such a move, so a keyboard user can press Next again.
 - The controls are two `<button>`s marked `aria-disabled` at an end rather than `disabled`, and they stay mounted while the next Pokémon loads, so the pressed button keeps focus. A hidden live region names the Pokémon moved to.
+- On phones the same `<nav>` is a bar fixed to the bottom of the screen, padded by the safe-area inset so it clears the home indicator. Previous and Next are solid `primary` buttons, each half the bar's width and at least 48px tall, with the chevron, number and name (cut short with an ellipsis); at an end the button stays, outlined, with the word "Previous" or "Next". The page pads its bottom by the bar's height (`PHONE_BAR_HEIGHT`), so nothing is hidden under it. CSS alone moves the bar, so the DOM order, focus and screen reader order are the desktop's: Back, Previous, Next, then the Pokémon.
 - The arrow keys ignore auto-repeat, modifier keys (Alt+Left is the browser's Back) and targets that use arrows themselves (fields, menus, listboxes, sliders, tabs, dialogs).
 
 **A sideways swipe on touch screens.** The page follows the finger, then the new Pokémon slides in from that side. `useSwipeNavigation` uses Touch Events, listening on the touch's own target, which gets every event of the touch even if React detaches it, and declares which pans are its own with `touch-action` on the gesture element:

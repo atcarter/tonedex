@@ -15,7 +15,7 @@ A dex for the game you're actually playing. Pick a Pokémon game and browse its 
 - **Game switching keeps your place:** switching games on the team builder stays on the team builder, and on a detail page stays on that Pokémon when the new game has it.
 - **Accounts:** sign in with Google to keep favorites (reorderable by mouse or touch drag, or by keyboard) and a caught tracker across devices.
 - **Phone layouts:** every page fits a 375px screen, and the header collapses to one row that hides while scrolling down.
-- **Dark mode** and accessibility work: AA contrast, keyboard-operable controls (previous/next included), focus management on navigation, and an axe audit of the detail, compare, team, favorites and 404 pages at desktop and phone widths in the end-to-end suite.
+- **Dark mode** and accessibility work: AA contrast, keyboard-operable controls (previous/next included), focus management on navigation, and an axe audit of the detail, compare, team, favorites and 404 pages at desktop and phone widths, and of the detail, compare and team pages in dark mode on phones, in the end-to-end suite.
 
 ## How it works
 

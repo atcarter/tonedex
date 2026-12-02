@@ -197,13 +197,27 @@ const VIEWPORTS = [
       hasTouch: true,
     },
   },
+  // The pages whose phone buttons share phoneButton
+  {
+    label: "phone, dark",
+    details: ON_PHONE,
+    only: ["detail", "detail (not in the wild)", "compare", "team builder"],
+    use: {
+      viewport: { width: 375, height: 812 },
+      isMobile: true,
+      hasTouch: true,
+      colorScheme: "dark" as const,
+    },
+  },
 ];
 
 for (const viewport of VIEWPORTS) {
   test.describe(`axe audit (${viewport.label})`, viewport.details, () => {
     test.use(viewport.use);
 
-    for (const route of ROUTES) {
+    for (const route of ROUTES.filter(
+      (r) => !viewport.only || viewport.only.includes(r.name),
+    )) {
       test(`${route.name} has no serious or critical violations`, async ({
         page,
       }) => {
@@ -227,6 +241,10 @@ for (const viewport of VIEWPORTS) {
 
         await page.goto(route.path);
         await route.ready(page);
+        // A color transition caught half-way reads as in-between colors
+        await page.waitForFunction(() =>
+          document.getAnimations().every((a) => !(a instanceof CSSTransition)),
+        );
 
         const results = await new AxeBuilder({ page }).analyze();
         const blocking = results.violations.filter((v) =>
