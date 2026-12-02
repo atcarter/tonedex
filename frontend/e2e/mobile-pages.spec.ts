@@ -1,9 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
+  ON_PHONE,
   SPRIGATITO,
   SPRIGATITO_DETAIL,
   mockAuthenticatedRoutes,
   mockPublicGameRoutes,
+  needsRealTouch,
   seedAuthState,
   touchDrag,
 } from "./fixtures";
@@ -94,7 +96,7 @@ function centre(box: { x: number; y: number; width: number; height: number }) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test.describe("Phone width: pages fit the viewport", () => {
+test.describe("Phone width: pages fit the viewport", ON_PHONE, () => {
   test.beforeEach(async ({ page }) => {
     await mockPublicGameRoutes(page);
     await page.route(`${API}/api/v1/pokemon/sprigatito*`, (r) =>
@@ -232,7 +234,7 @@ test.describe("Phone width: pages fit the viewport", () => {
   });
 });
 
-test.describe("Phone width: favorites reorder by touch", () => {
+test.describe("Phone width: favorites reorder by touch", ON_PHONE, () => {
   const SECOND = { ...FLORAGATO, favorite_id: 6 };
   const FIRST = { ...SPRIGATITO, favorite_id: 5 };
   const THIRD = {
@@ -309,7 +311,9 @@ test.describe("Phone width: favorites reorder by touch", () => {
 
   test("a swipe on a card scrolls the page instead of dragging", async ({
     page,
+    browserName,
   }) => {
+    needsRealTouch(browserName);
     const many = Array.from({ length: 12 }, (_, i) => ({
       ...THIRD,
       id: 2000 + i,

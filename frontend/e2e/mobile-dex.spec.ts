@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { ON_PHONE } from "./fixtures";
 
 // Phone layout: three-column grid, sideways chip rows, 44px card buttons.
 test.use({
@@ -88,7 +89,7 @@ async function openDex(page: Page) {
 const typeChip = (page: Page, type: string) =>
   page.getByRole("button", { name: type, exact: true });
 
-test.describe("Phone dex", () => {
+test.describe("Phone dex", ON_PHONE, () => {
   test.beforeEach(async ({ page }) => {
     await openDex(page);
   });

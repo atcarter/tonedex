@@ -1,0 +1,70 @@
+import { test, expect, type Page } from "@playwright/test";
+import {
+  DEX,
+  ON_PHONE,
+  mockAuthenticatedRoutes,
+  mockPager,
+  seedAuthState,
+} from "./fixtures";
+
+// Key screens at each phone's own size, compared with the Linux baselines in
+// phone-screens.spec.ts-snapshots/ (see the README's Testing section).
+
+const API = "http://localhost:3000";
+
+test.describe("Phone screens", ON_PHONE, () => {
+  test.beforeEach(async ({ page }) => {
+    // Google's sign-in script stays off the network; signed in, it renders nothing
+    await page.route("https://accounts.google.com/**", (r) =>
+      r.fulfill({ contentType: "text/javascript", body: "" }),
+    );
+    await mockPager(page);
+    await seedAuthState(page);
+    await mockAuthenticatedRoutes(page);
+  });
+
+  const shot = async (page: Page, name: string) => {
+    // React Query's devtools button, which only the dev server shows
+    await page.addStyleTag({
+      content: ".tsqd-parent-container { display: none !important; }",
+    });
+    // A few stray pixels from browser bumps; even a restyled button moves more
+    await expect(page).toHaveScreenshot(`${name}.png`, { maxDiffPixels: 100 });
+  };
+
+  test("dex list", async ({ page }) => {
+    await page.goto("/game/scarlet");
+    await expect(page.getByText("Meowscarada", { exact: true })).toBeVisible();
+    await shot(page, "dex");
+  });
+
+  test("detail page with Previous and Next", async ({ page }) => {
+    await page.goto("/game/scarlet/pokemon/floragato");
+    await expect(
+      page.getByRole("navigation", { name: "Previous and next Pokémon" }),
+    ).toBeVisible();
+    await shot(page, "detail");
+  });
+
+  test("team builder", async ({ page }) => {
+    await page.addInitScript((team) => {
+      localStorage.setItem("pokedex_team_1", team);
+    }, JSON.stringify(DEX));
+    await page.goto("/game/scarlet/team");
+    await expect(page.getByTestId("team-slot")).toHaveCount(3);
+    await shot(page, "team");
+  });
+
+  test("favorites", async ({ page }) => {
+    const favorites = DEX.map((p, i) => ({ ...p, favorite_id: i + 1 }));
+    await page.route(`${API}/api/v1/favorites`, (r) =>
+      r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify(favorites),
+      }),
+    );
+    await page.goto("/favorites");
+    await expect(page.getByText("Meowscarada", { exact: true })).toBeVisible();
+    await shot(page, "favorites");
+  });
+});

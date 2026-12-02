@@ -28,6 +28,7 @@ npm run format         # Prettier write
 npm run format:check   # Prettier check (CI check)
 npm test               # Vitest unit tests
 npm run test:e2e       # Playwright (starts its own dev server on a free port)
+npm run test:e2e:docker # the same in Playwright's Linux image, as CI runs it
 ```
 
 Day-to-day commands run inside Docker
@@ -42,3 +43,32 @@ the host after `npm install`.
   server, which `playwright.config.ts` starts itself on a free port and never
   reuses, so copies of the repo can run e2e side by side. `E2E_BASE_URL`
   targets a dev server you already started instead.
+- **Phones:** tests tagged `@phone` (`ON_PHONE` in `e2e/fixtures.ts`) run on
+  the `iphone` (iPhone 15, WebKit) and `android` (Pixel 7, Chromium) projects
+  instead of desktop Chrome. `touchDrag` sends real touch input on Chromium.
+  Playwright can't send touch moves to WebKit, so there it dispatches the
+  pointer events a finger would: the app's handlers run, but the browser never
+  pans or scrolls. Tests of the browser's own panning call `needsRealTouch`,
+  which skips them on WebKit. Neither project is a real phone, so check
+  gestures on a device as well. macOS's WebKit isn't the Linux build CI runs
+  and can fail where CI passes (a click after scrolling lands on `<html>`), so
+  judge iPhone results with `npm run test:e2e:docker`.
+- **Screenshots:** `e2e/phone-screens.spec.ts` compares the dex, a detail page
+  with Previous and Next, the team builder and Favorites on both phones with
+  the PNGs in `e2e/phone-screens.spec.ts-snapshots/`. Those are Linux renders
+  from Playwright's Docker image, where CI runs, so a plain `npm run test:e2e`
+  skips the comparisons on macOS (`ignoreSnapshots`). With Docker running:
+
+  ```bash
+  npm run test:e2e:docker                          # the suite as CI runs it
+  npm run test:e2e:docker -- --update-snapshots    # rewrite the baselines
+  npm run test:e2e:docker -- --grep @phone         # only the phone tests
+  ```
+
+  A UI change commits its updated PNGs, so the pull request shows each screen
+  before and after. Each comparison tolerates about 100 differing pixels per
+  screen. A `@playwright/test` bump changes the browsers and the Docker image,
+  so if its screens differ by more than that, run
+  `npm run test:e2e:docker -- --update-snapshots` on that branch. When CI
+  fails, its `playwright-report` artifact holds the
+  HTML report, traces, and each screenshot's expected, actual and diff images.

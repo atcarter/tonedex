@@ -28,13 +28,20 @@ const existingServer = process.env.E2E_BASE_URL || undefined;
 if (!existingServer) process.env.E2E_PORT ||= String(await freePort());
 const port = process.env.E2E_PORT;
 const baseURL = existingServer ?? `http://localhost:${port}`;
+// e2e/docker.sh sets this when it emulates amd64, which runs several times slower
+const slow = process.env.E2E_EMULATED ? 6 : 1;
 
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  timeout: 30_000 * slow,
+  expect: { timeout: 5_000 * slow },
+  // CI uploads the HTML report, with screenshot diffs, when a run fails
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  // Screenshot baselines are Linux renders; run e2e/docker.sh to check or update them
+  ignoreSnapshots: process.platform !== "linux",
 
   webServer: existingServer
     ? undefined
@@ -50,10 +57,22 @@ export default defineConfig({
     trace: "on-first-retry",
   },
 
+  // Tests tagged @phone run on both phones (WebKit for iPhone) instead of desktop
   projects: [
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      grepInvert: /@phone/,
+    },
+    {
+      name: "iphone",
+      use: { ...devices["iPhone 15"] },
+      grep: /@phone/,
+    },
+    {
+      name: "android",
+      use: { ...devices["Pixel 7"] },
+      grep: /@phone/,
     },
   ],
 });

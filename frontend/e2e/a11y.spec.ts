@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
+  ON_PHONE,
   SPRIGATITO,
   SPRIGATITO_DETAIL,
   mockAuthenticatedRoutes,
@@ -186,9 +187,10 @@ const ROUTES: Route[] = [
 ];
 
 const VIEWPORTS = [
-  { label: "desktop", use: {} },
+  { label: "desktop", use: {}, details: {} },
   {
     label: "phone",
+    details: ON_PHONE,
     use: {
       viewport: { width: 375, height: 812 },
       isMobile: true,
@@ -198,7 +200,7 @@ const VIEWPORTS = [
 ];
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`axe audit (${viewport.label})`, () => {
+  test.describe(`axe audit (${viewport.label})`, viewport.details, () => {
     test.use(viewport.use);
 
     for (const route of ROUTES) {

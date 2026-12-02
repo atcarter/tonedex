@@ -49,6 +49,8 @@ docker compose exec frontend npm run lint
 docker compose exec frontend npm run format      # Prettier (format:check in CI)
 docker compose exec frontend npm run build
 cd frontend && npm run test:e2e                  # Playwright, on the host; starts Vite itself
+cd frontend && npm run test:e2e:docker           # as CI runs it; the only run that compares screenshots
+cd frontend && npm run test:e2e:docker -- --update-snapshots   # rewrite the phone screenshot baselines
 ```
 
 ### Adding dependencies

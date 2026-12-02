@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import {
   GAME_PAGE_RESPONSE,
+  ON_PHONE,
   SPRIGATITO,
   mockPublicGameRoutes,
 } from "./fixtures";
@@ -41,7 +42,7 @@ const FAKE_GSI = `
   } } };
 `;
 
-test.describe("Phone header", () => {
+test.describe("Phone header", ON_PHONE, () => {
   test.beforeEach(async ({ page }) => {
     await page.route("https://accounts.google.com/gsi/client*", (r) =>
       r.fulfill({
@@ -180,7 +181,7 @@ test.describe("Phone header", () => {
 
 // iPhone 15 Pro Max: 430x932 CSS px, 59px status-bar inset
 for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`Phone header under a notch (${colorScheme})`, () => {
+  test.describe(`Phone header under a notch (${colorScheme})`, ON_PHONE, () => {
     const INSET_TOP = 59;
     test.use({ viewport: { width: 430, height: 932 }, colorScheme });
 
@@ -220,6 +221,11 @@ for (const colorScheme of ["light", "dark"] as const) {
         const { top, bottom } = el.getBoundingClientRect();
         return { top, bottom };
       });
+
+    test.skip(
+      ({ browserName }) => browserName !== "chromium",
+      "Safe-area insets are emulated through Chromium's CDP only",
+    );
 
     test.beforeEach(async ({ page, context }) => {
       const cdp = await context.newCDPSession(page);
