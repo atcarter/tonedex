@@ -4,6 +4,13 @@ Changes are listed newest first. Each entry notes the affected layer and the pri
 
 ---
 
+## 2026-12-01
+
+### Backend
+- **Security:** rack-protection 4.2.1 → 4.2.2, websocket-driver 0.8.2 → 0.9.2 (with websocket-extensions 0.1.5 → 0.3.0, which 0.9.2 requires) and puma 8.0.3 → 8.0.4, lockfile only. bundler-audit and Trivy flagged rack-protection 4.2.1 for GHSA-pf75-2v58-7mxg (HIGH), fixed in 4.2.2, and websocket-driver 0.8.2 for GHSA-pf93-24xc-xgxc (CRITICAL), fixed in 0.9.0. bundler-audit flagged puma 8.0.3 for GHSA-4v6q-hvv7-49h9 and GHSA-rhww-p99c-hgj9, fixed in 8.0.4. omniauth (rack-protection) and actioncable (websocket-driver) already allow the new versions. No other gem changes version. (OWASP A06 — Vulnerable and Outdated Components)
+
+---
+
 ## 2026-11-19
 
 ### Backend
