@@ -129,6 +129,23 @@ for (const viewport of VIEWPORTS) {
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
     });
 
+    test("its small buttons are 48px targets on a phone and compact on desktop", async ({
+      page,
+    }) => {
+      await openTeamBuilder(page, DEX.slice(0, 2));
+      await expect(page.getByTestId("team-slot")).toHaveCount(2);
+
+      for (const name of ["Clear team", "remove sprigatito", /picker/]) {
+        const box = (await page.getByRole("button", { name }).boundingBox())!;
+        if (viewport.label === "phone") {
+          expect(box.width).toBeGreaterThanOrEqual(48);
+          expect(box.height).toBeGreaterThanOrEqual(48);
+        } else {
+          expect(box.height).toBeLessThan(40);
+        }
+      }
+    });
+
     test("a slot opens the member's detail page; remove does not navigate", async ({
       page,
     }) => {

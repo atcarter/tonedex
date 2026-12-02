@@ -135,13 +135,17 @@ const RemoveButton = styled(IconButton)`
     color: ${({ theme }) => theme.palette.text.secondary};
   }
 
-  /* Finger-sized target */
+  ${phoneButton}
+
   ${({ theme }) => theme.breakpoints.down("sm")} {
     top: 0 !important;
     right: 0 !important;
-    padding: 9px !important;
   }
 `;
+
+const ClearTeamButton = styled(Button)`
+  ${phoneButton}
+` as typeof Button;
 
 // ── Picker ───────────────────────────────────────────────────────────────────
 
@@ -322,7 +326,7 @@ export function TeamBuilderPage() {
         {game && <GameName>{formatName(game.name)}</GameName>}
         <DexToggle value={dex} onChange={setDex} />
         {team.length > 0 && (
-          <Button
+          <ClearTeamButton
             size="small"
             color="error"
             onClick={clearTeam}
@@ -336,7 +340,7 @@ export function TeamBuilderPage() {
             })}
           >
             Clear team
-          </Button>
+          </ClearTeamButton>
         )}
       </HeaderRow>
 
