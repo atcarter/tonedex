@@ -268,6 +268,64 @@ test.describe("Swipe (phone)", ON_PHONE, () => {
     await expect(page).toHaveURL("/game/scarlet");
   });
 
+  // iOS WebKit cancels the pointer once its own pan moves vertically at all
+  // (touch-action pan-y included), then keeps sending the touch's events
+  test("a swipe still moves after iOS cancels the pointer to pan", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "webkit", "replays iOS WebKit's event order");
+    await open(page, "floragato");
+
+    const drag = await touchDrag(
+      page,
+      { x: 300, y: MID_Y },
+      { x: 100, y: MID_Y + 12 },
+      { panAfter: 2 },
+    );
+    expect(await transform(page)).toContain("translate3d(-");
+    await drag.release();
+    await expect(heading(page, "Meowscarada")).toBeVisible();
+  });
+
+  test("a sideways swipe cancels its touch moves; a vertical drag leaves them to the browser", async ({
+    page,
+  }) => {
+    await open(page, "floragato");
+    // Whether each move the browser let the page cancel was cancelled
+    await page.evaluate(() => {
+      const w = window as unknown as { moves: boolean[] };
+      w.moves = [];
+      window.addEventListener(
+        "touchmove",
+        (e) => e.cancelable && w.moves.push(e.defaultPrevented),
+        { passive: true },
+      );
+    });
+    const moves = async () => {
+      // Moves during a scroll can arrive after the finger lifts
+      await page.waitForTimeout(300);
+      return page.evaluate(() =>
+        (window as unknown as { moves: boolean[] }).moves.splice(0),
+      );
+    };
+
+    await swipe(page, [
+      { x: 200, y: 650 },
+      { x: 200, y: 450 },
+    ]);
+    const vertical = await moves();
+    expect(vertical.length).toBeGreaterThan(0);
+    expect(vertical).not.toContain(true);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await swipe(page, left());
+    await expect(heading(page, "Meowscarada")).toBeVisible();
+    const sideways = await moves();
+    expect(sideways.length).toBeGreaterThan(0);
+    expect(sideways).not.toContain(false);
+  });
+
   test("at an end the page lags the finger, then springs back", async ({
     page,
   }) => {

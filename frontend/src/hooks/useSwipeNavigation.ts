@@ -1,9 +1,9 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { followPointer } from "./followPointer";
 import type { Neighbor } from "./useNeighbors";
 
 // A sideways swipe on touch screens; the surface needs `touch-action: pan-y
 // pinch-zoom`, so vertical scrolling, pull-to-refresh and zoom stay native.
+// Touch Events, because iOS cancels the pointer once its pan moves at all vertically.
 
 // The browser's back and forward swipes start at the screen edges
 export const EDGE_GUARD = 32;
@@ -60,6 +60,37 @@ const IGNORED =
 export const prefersReducedMotion = () =>
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+interface TouchHandlers {
+  move: (touch: Touch, e: TouchEvent) => void;
+  up: (touch: Touch, e: TouchEvent) => void;
+  cancel: () => void;
+}
+
+// On the touch's target, which gets all its events even if React detaches it
+function followTouch(target: EventTarget, id: number, on: TouchHandlers) {
+  const only =
+    (handler: (touch: Touch, e: TouchEvent) => void) => (e: Event) => {
+      const ev = e as TouchEvent;
+      const touch = Array.from(ev.changedTouches).find(
+        (t) => t.identifier === id,
+      );
+      if (touch) handler(touch, ev);
+    };
+  const move = only(on.move);
+  const up = only(on.up);
+  const cancel = only(on.cancel);
+  target.addEventListener("touchmove", move, { passive: false });
+  target.addEventListener("touchend", up);
+  target.addEventListener("touchcancel", cancel);
+  return () => {
+    target.removeEventListener("touchmove", move);
+    target.removeEventListener("touchend", up);
+    target.removeEventListener("touchcancel", cancel);
+  };
+}
+
+const noop = () => {};
+
 interface Options {
   enabled: boolean;
   canGo: (to: Neighbor) => boolean;
@@ -82,11 +113,15 @@ export function useSwipeNavigation(
     if (!el) return;
     let stop: (() => void) | null = null;
 
-    const down = (e: PointerEvent) => {
+    // Touch only: a mouse drag selects text
+    const down = (e: TouchEvent) => {
       if (!latest.current.enabled) return;
-      // A mouse drag selects text
-      if (e.pointerType === "mouse" || !e.isPrimary) return;
-      if (e.clientX < EDGE_GUARD || e.clientX > window.innerWidth - EDGE_GUARD)
+      if (e.touches.length > 1) return;
+      const touch = e.changedTouches[0];
+      if (
+        touch.clientX < EDGE_GUARD ||
+        touch.clientX > window.innerWidth - EDGE_GUARD
+      )
         return;
       // Zoomed in, a one-finger pan moves the zoomed page
       if ((window.visualViewport?.scale ?? 1) > 1.01) return;
@@ -97,11 +132,11 @@ export function useSwipeNavigation(
 
       const reduced = prefersReducedMotion();
       const s = {
-        x0: e.clientX,
-        y0: e.clientY,
+        x0: touch.clientX,
+        y0: touch.clientY,
         axis: "pending" as Axis,
         dx: 0,
-        samples: [{ x: e.clientX, t: e.timeStamp }],
+        samples: [{ x: touch.clientX, t: e.timeStamp }],
       };
       const place = (x: number, settle: boolean) => {
         const c = content.current;
@@ -110,16 +145,18 @@ export function useSwipeNavigation(
         c.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
       };
 
-      const move = (ev: PointerEvent) => {
-        const dx = ev.clientX - s.x0;
-        const dy = ev.clientY - s.y0;
+      const move = (t: Touch, ev: TouchEvent) => {
+        const dx = t.clientX - s.x0;
+        const dy = t.clientY - s.y0;
         if (s.axis === "pending") {
           s.axis = decideAxis(dx, dy);
           if (s.axis === "vertical") return end(null);
           if (s.axis === "pending") return;
         }
+        // Sideways is ours: keep the browser from starting its own pan
+        if (ev.cancelable) ev.preventDefault();
         s.dx = dx;
-        s.samples.push({ x: ev.clientX, t: ev.timeStamp });
+        s.samples.push({ x: t.clientX, t: ev.timeStamp });
         while (
           s.samples.length > 2 &&
           ev.timeStamp - s.samples[0].t > VELOCITY_WINDOW_MS
@@ -141,27 +178,34 @@ export function useSwipeNavigation(
         end(to && latest.current.canGo(to) ? to : null);
       };
       // A second finger makes it a pinch
-      const second = (ev: PointerEvent) =>
-        ev.pointerId !== e.pointerId && end(null);
+      const second = (ev: TouchEvent) => ev.touches.length > 1 && end(null);
+      const capture = { capture: true, passive: true };
 
       const end = (to: Neighbor | null) => {
         unfollow();
-        window.removeEventListener("pointerdown", second, true);
+        window.removeEventListener("touchstart", second, capture);
         if (stop === cancel) stop = null;
         // A committed move hands over to the page's enter animation
         if (s.axis === "horizontal") place(0, !to);
         if (to) latest.current.onGo(to);
       };
-      // The browser took the gesture
+      // The system took the touch
       const cancel = () => end(null);
-      const unfollow = followPointer(e.pointerId, { move, up, cancel });
-      window.addEventListener("pointerdown", second, true);
+      const unfollow = followTouch(target, touch.identifier, {
+        move,
+        up,
+        cancel,
+      });
+      window.addEventListener("touchstart", second, capture);
       stop = cancel;
     };
 
-    el.addEventListener("pointerdown", down);
+    el.addEventListener("touchstart", down, { passive: true });
+    // iOS lets a touchmove stop its pan only where a non-passive listener was registered before the touch
+    el.addEventListener("touchmove", noop, { passive: false });
     return () => {
-      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("touchstart", down);
+      el.removeEventListener("touchmove", noop);
       stop?.();
     };
   }, [surface, content]);

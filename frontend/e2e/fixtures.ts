@@ -233,47 +233,110 @@ export function needsRealTouch(browserName: string) {
 
 type TouchType = "touchStart" | "touchMove" | "touchEnd";
 
-// WebKit takes no touch moves from Playwright, so this dispatches the pointer
-// events a finger would; the browser's own panning and scrolling never see them
+// WebKit has no Touch constructor, only these older factories
+interface LegacyTouchDocument {
+  createTouch(
+    view: Window,
+    target: EventTarget,
+    id: number,
+    pageX: number,
+    pageY: number,
+    screenX: number,
+    screenY: number,
+  ): Touch;
+  createTouchList(...touches: Touch[]): TouchList;
+}
+
+// WebKit takes no touch moves from Playwright, so this dispatches what iOS
+// WebKit sends for a finger: each pointer event, then its touch event. The
+// browser's own panning and scrolling never see them.
 function syntheticTouch(page: Page) {
-  return (type: TouchType, p?: Point) =>
+  return (type: TouchType, p?: Point, panning = false) =>
     page.evaluate(
-      ({ type, p }) => {
-        const w = window as unknown as { touchTarget: Element; touchAt: Point };
+      ({ type, p, panning }) => {
+        const w = window as unknown as {
+          touchTarget: Element;
+          touchAt: Point;
+          pointerCancelled: boolean;
+        };
         if (p) w.touchAt = p;
         const { x, y } = w.touchAt;
-        // A touch pointer is captured by the element it went down on
-        if (type === "touchStart")
+        // A touch and its pointer stay with the element they started on
+        if (type === "touchStart") {
           w.touchTarget = document.elementFromPoint(x, y)!;
+          w.pointerCancelled = false;
+        }
+        const pointer = (name: string) =>
+          w.touchTarget.dispatchEvent(
+            new PointerEvent(name, {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              pointerId: 1,
+              pointerType: "touch",
+              isPrimary: true,
+              clientX: x,
+              clientY: y,
+              buttons: type === "touchEnd" ? 0 : 1,
+            }),
+          );
+        // Once iOS pans the page it cancels the pointer
+        if (panning && !w.pointerCancelled) {
+          pointer("pointercancel");
+          w.pointerCancelled = true;
+        }
         const kind = { touchStart: "down", touchMove: "move", touchEnd: "up" };
+        if (!w.pointerCancelled) pointer(`pointer${kind[type]}`);
+
+        const doc = document as unknown as LegacyTouchDocument;
+        const touch = doc.createTouch(
+          window,
+          w.touchTarget,
+          1,
+          x + window.scrollX,
+          y + window.scrollY,
+          x,
+          y,
+        );
+        const down =
+          type === "touchEnd"
+            ? doc.createTouchList()
+            : doc.createTouchList(touch);
         w.touchTarget.dispatchEvent(
-          new PointerEvent(`pointer${kind[type]}`, {
+          new TouchEvent(type.toLowerCase(), {
             bubbles: true,
-            cancelable: true,
+            // Nor can a touch move stop the pan once it has started
+            cancelable: !panning,
             composed: true,
-            pointerId: 1,
-            pointerType: "touch",
-            isPrimary: true,
-            clientX: x,
-            clientY: y,
-            buttons: type === "touchEnd" ? 0 : 1,
+            touches: down,
+            targetTouches: down,
+            changedTouches: doc.createTouchList(touch),
           }),
         );
       },
-      { type, p },
+      { type, p, panning },
     );
 }
 
-// Real touch input in Chromium (Playwright's touchscreen only taps); release() lifts the finger
+// Real touch input in Chromium (Playwright's touchscreen only taps); release() lifts the finger.
+// panAfter replays iOS WebKit starting its own pan after that many moves, so it needs WebKit.
 export async function touchDrag(
   page: Page,
   from: Point,
   to: Point,
-  { steps = 12, delay = 16 }: { steps?: number; delay?: number } = {},
+  {
+    steps = 12,
+    delay = 16,
+    panAfter,
+  }: { steps?: number; delay?: number; panAfter?: number } = {},
 ) {
-  let touch: (type: TouchType, p?: Point) => Promise<unknown> =
-    syntheticTouch(page);
+  let touch: (
+    type: TouchType,
+    p?: Point,
+    panning?: boolean,
+  ) => Promise<unknown> = syntheticTouch(page);
   if (page.context().browser()?.browserType().name() === "chromium") {
+    if (panAfter !== undefined) throw new Error("panAfter needs WebKit");
     const cdp = await page.context().newCDPSession(page);
     touch = (type, p) =>
       cdp.send("Input.dispatchTouchEvent", {
@@ -281,13 +344,20 @@ export async function touchDrag(
         touchPoints: p ? [{ ...p, id: 1 }] : [],
       });
   }
+  const panning = (moves: number) => panAfter !== undefined && moves > panAfter;
   await touch("touchStart", from);
   for (let i = 1; i <= steps; i++) {
-    await touch("touchMove", {
-      x: from.x + ((to.x - from.x) * i) / steps,
-      y: from.y + ((to.y - from.y) * i) / steps,
-    });
+    await touch(
+      "touchMove",
+      {
+        x: from.x + ((to.x - from.x) * i) / steps,
+        y: from.y + ((to.y - from.y) * i) / steps,
+      },
+      panning(i),
+    );
     await page.waitForTimeout(delay);
   }
-  return { release: () => touch("touchEnd") };
+  return {
+    release: () => touch("touchEnd", undefined, panning(steps + 1)),
+  };
 }

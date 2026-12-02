@@ -2,6 +2,7 @@
 
 **Date:** 2026-11-19
 **Status:** Accepted
+**Amended:** 2026-12-02 (the swipe uses Touch Events)
 
 ## Context
 
@@ -20,9 +21,10 @@ Moving from one Pokémon to the next meant going Back to the list and opening th
 - The controls are two `<button>`s marked `aria-disabled` at an end rather than `disabled`, and they stay mounted while the next Pokémon loads, so the pressed button keeps focus. A hidden live region names the Pokémon moved to.
 - The arrow keys ignore auto-repeat, modifier keys (Alt+Left is the browser's Back) and targets that use arrows themselves (fields, menus, listboxes, sliders, tabs, dialogs).
 
-**A sideways swipe on touch screens.** The page follows the finger, then the new Pokémon slides in from that side. `useSwipeNavigation` uses Pointer Events, with window listeners through `followPointer` (shared with the favorites drag), and declares which pans are its own with `touch-action` on the gesture element, as the favorites drag handle does:
+**A sideways swipe on touch screens.** The page follows the finger, then the new Pokémon slides in from that side. `useSwipeNavigation` uses Touch Events, listening on the touch's own target, which gets every event of the touch even if React detaches it, and declares which pans are its own with `touch-action` on the gesture element:
 
-- The surface is `touch-action: pan-y pinch-zoom`, so vertical scrolling, pull-to-refresh and zoom stay the browser's: the browser cancels the pointer the moment it scrolls, and the swipe stops. Nothing new is set on `html` or `body`.
+- The surface is `touch-action: pan-y pinch-zoom`, so vertical scrolling, pull-to-refresh and zoom stay the browser's: a drag judged vertical ends the swipe and the browser scrolls. Nothing new is set on `html` or `body`.
+- Once a drag is judged sideways, its `touchmove`s call `preventDefault()`, so the browser doesn't start a pan of its own. iOS waits for that answer only where a non-passive `touchmove` listener was registered before the touch began, so the surface keeps an empty one.
 - A browser lets the nearest scroll container claim a pan, whether or not it overflows. Nothing inside the surface may be `overflow-x: auto` or `scroll` unless it should scroll instead of the page swiping (then mark it `data-swipe-ignore`); `MoveList` is `overflow-x: clip` for that reason. `e2e/pokemon-pager.spec.ts` checks it.
 - Touches starting within 32px of a screen edge are left to the system Back and Forward swipes. A mouse doesn't swipe (it selects text), nor does a second finger, a zoomed page, or a drag within 1.5× of vertical.
 - A move commits past 30% of the width (at most 140px) or on a flick of 40px at 0.3 px/ms. At an end the content moves a quarter of the finger's travel and springs back.
@@ -45,6 +47,7 @@ Moving from one Pokémon to the next meant going Back to the list and opening th
 - A detail request runs up to three more small queries.
 - Each newly viewed Pokémon still costs a detail and an encounters request against the 300-per-5-minutes limit; prefetching adds one lookahead. Ignoring auto-repeat keeps a held key from reaching it.
 - A replaced entry means Forward can't step back through the Pokémon passed.
+- The surface's non-passive `touchmove` listener makes the browser wait for the page before it scrolls on each touch's first move there, so the handler must stay cheap.
 
 ## Alternatives Considered
 
@@ -63,5 +66,7 @@ Moving from one Pokémon to the next meant going Back to the list and opening th
 **Trackpad or wheel scrolling sideways:** on macOS that gesture is the browser's Back and Forward.
 
 **The Favorites or Compare list in the URL (`?from=favorites`, the pair as a parameter):** a shared link would name a list that belongs to someone else's account or session. The URL keeps naming only the Pokémon (ADR-005), and the origin is navigation context.
+
+**Pointer Events (the first version, until 2026-12-02):** iOS WebKit honors a single-axis `touch-action` only by locking the page's scroll on the other axis. Its page pan still starts on a sideways drag, and WebKit sends `pointercancel` as soon as that pan has moved at all vertically, which a finger always does. (The swipe recognizers it uses to keep a flick from starting the pan are enabled only for exactly `pan-y`, not `pan-y pinch-zoom`.) The page followed the finger for a few pixels, then sprang back. Touch events keep arriving after the pointer is cancelled, so the swipe now commits even when the pan starts first. Chromium enforces `pan-y` itself and never cancelled the pointer, which is why Android and the e2e suite passed.
 
 **Fall back to national-number order outside a dex view:** gives a search hit or an alternate form a "next" no list on screen shows.

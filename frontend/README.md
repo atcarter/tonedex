@@ -47,8 +47,9 @@ the host after `npm install`.
   the `iphone` (iPhone 15, WebKit) and `android` (Pixel 7, Chromium) projects
   instead of desktop Chrome. `touchDrag` sends real touch input on Chromium.
   Playwright can't send touch moves to WebKit, so there it dispatches the
-  pointer events a finger would: the app's handlers run, but the browser never
-  pans or scrolls. Tests of the browser's own panning call `needsRealTouch`,
+  pointer and touch events iOS WebKit sends for a finger, and `panAfter`
+  replays iOS starting its own pan, which cancels the pointer. The app's
+  handlers run, but the browser never pans or scrolls. Tests of the browser's own panning call `needsRealTouch`,
   which skips them on WebKit. Neither project is a real phone, so check
   gestures on a device as well. macOS's WebKit isn't the Linux build CI runs
   and can fail where CI passes (a click after scrolling lands on `<html>`), so
