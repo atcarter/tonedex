@@ -1,9 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
   DEX,
+  ON_PHONE,
   detailFor,
   mockAuthenticatedRoutes,
   mockPager,
+  needsRealTouch,
   seedAuthState,
   touchDrag,
   type Point,
@@ -179,7 +181,7 @@ test.describe("Previous and next (desktop)", () => {
   });
 });
 
-test.describe("Previous and next (phone)", () => {
+test.describe("Previous and next (phone)", ON_PHONE, () => {
   test.use({
     viewport: { width: 375, height: 812 },
     isMobile: true,
@@ -211,7 +213,7 @@ test.describe("Previous and next (phone)", () => {
   });
 });
 
-test.describe("Swipe (phone)", () => {
+test.describe("Swipe (phone)", ON_PHONE, () => {
   test.use({
     viewport: { width: 375, height: 812 },
     isMobile: true,
@@ -316,7 +318,9 @@ test.describe("Swipe (phone)", () => {
 
   test("a vertical or 45° drag scrolls and never moves sideways", async ({
     page,
+    browserName,
   }) => {
+    needsRealTouch(browserName);
     await open(page, "floragato");
 
     await swipe(page, [
@@ -352,7 +356,9 @@ test.describe("Swipe (phone)", () => {
 
   test("a swipe inside a sideways scroller scrolls it instead", async ({
     page,
+    browserName,
   }) => {
+    needsRealTouch(browserName);
     await open(page, "floragato");
     await content(page).evaluate((el) => {
       const scroller = document.createElement("div");

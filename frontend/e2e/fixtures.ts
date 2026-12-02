@@ -1,4 +1,4 @@
-import type { Page, Route } from "@playwright/test";
+import { test, type Page, type Route } from "@playwright/test";
 
 // ---------------------------------------------------------------------------
 // Shared test data
@@ -218,21 +218,69 @@ export async function mockPager(page: Page) {
   return requests;
 }
 
+// Runs the test on the phone projects (playwright.config.ts) instead of desktop
+export const ON_PHONE = { tag: "@phone" };
+
 export type Point = { x: number; y: number };
 
-// Real touch input (Playwright's touchscreen only taps); release() lifts the finger
+// For tests of the browser's own panning and scrolling, which synthetic touches can't start
+export function needsRealTouch(browserName: string) {
+  test.skip(
+    browserName === "webkit",
+    "Playwright can't send WebKit real touch moves",
+  );
+}
+
+type TouchType = "touchStart" | "touchMove" | "touchEnd";
+
+// WebKit takes no touch moves from Playwright, so this dispatches the pointer
+// events a finger would; the browser's own panning and scrolling never see them
+function syntheticTouch(page: Page) {
+  return (type: TouchType, p?: Point) =>
+    page.evaluate(
+      ({ type, p }) => {
+        const w = window as unknown as { touchTarget: Element; touchAt: Point };
+        if (p) w.touchAt = p;
+        const { x, y } = w.touchAt;
+        // A touch pointer is captured by the element it went down on
+        if (type === "touchStart")
+          w.touchTarget = document.elementFromPoint(x, y)!;
+        const kind = { touchStart: "down", touchMove: "move", touchEnd: "up" };
+        w.touchTarget.dispatchEvent(
+          new PointerEvent(`pointer${kind[type]}`, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: "touch",
+            isPrimary: true,
+            clientX: x,
+            clientY: y,
+            buttons: type === "touchEnd" ? 0 : 1,
+          }),
+        );
+      },
+      { type, p },
+    );
+}
+
+// Real touch input in Chromium (Playwright's touchscreen only taps); release() lifts the finger
 export async function touchDrag(
   page: Page,
   from: Point,
   to: Point,
   { steps = 12, delay = 16 }: { steps?: number; delay?: number } = {},
 ) {
-  const cdp = await page.context().newCDPSession(page);
-  const touch = (type: string, p?: Point) =>
-    cdp.send("Input.dispatchTouchEvent", {
-      type,
-      touchPoints: p ? [{ ...p, id: 1 }] : [],
-    });
+  let touch: (type: TouchType, p?: Point) => Promise<unknown> =
+    syntheticTouch(page);
+  if (page.context().browser()?.browserType().name() === "chromium") {
+    const cdp = await page.context().newCDPSession(page);
+    touch = (type, p) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: p ? [{ ...p, id: 1 }] : [],
+      });
+  }
   await touch("touchStart", from);
   for (let i = 1; i <= steps; i++) {
     await touch("touchMove", {
