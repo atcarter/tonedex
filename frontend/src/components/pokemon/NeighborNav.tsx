@@ -8,6 +8,7 @@ import type {
   Neighbors,
 } from "../../hooks/useNeighbors";
 import { formatDexNumber, formatName } from "../../utils/formatters";
+import { phoneButton } from "../phoneButton";
 
 const Nav = styled.nav`
   display: flex;
@@ -27,9 +28,7 @@ const NavButton = styled(Button)`
     cursor: default;
   }
 
-  ${({ theme }) => theme.breakpoints.down("sm")} {
-    min-height: 44px;
-  }
+  ${phoneButton}
 ` as typeof Button;
 
 const Label = styled.span`

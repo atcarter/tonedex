@@ -19,6 +19,7 @@ import { TeamAnalysis } from "../components/team/TeamAnalysis";
 import { TypeBadge } from "../components/TypeBadge";
 import { formatName } from "../utils/formatters";
 import { ErrorText } from "./GamePage.styles";
+import { phoneButton } from "../components/phoneButton";
 
 const PageWrapper = styled.div`
   max-width: 1000px;
@@ -155,10 +156,7 @@ const PickerToggle = styled(Button)<{ $open: boolean }>`
     transform: rotate(${({ $open }) => ($open ? "180deg" : "0deg")});
   }
 
-  /* Finger-sized target */
-  ${({ theme }) => theme.breakpoints.down("sm")} {
-    min-height: 44px;
-  }
+  ${phoneButton}
 `;
 
 const PickerSection = styled(Collapse)`

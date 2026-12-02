@@ -54,7 +54,7 @@ the host after `npm install`.
   and can fail where CI passes (a click after scrolling lands on `<html>`), so
   judge iPhone results with `npm run test:e2e:docker`.
 - **Screenshots:** `e2e/phone-screens.spec.ts` compares the dex, a detail page
-  with Previous and Next, the team builder and Favorites on both phones with
+  with Previous and Next, the team builder, Compare and Favorites on both phones with
   the PNGs in `e2e/phone-screens.spec.ts-snapshots/`. Those are Linux renders
   from Playwright's Docker image, where CI runs, so a plain `npm run test:e2e`
   skips the comparisons on macOS (`ignoreSnapshots`). With Docker running:
