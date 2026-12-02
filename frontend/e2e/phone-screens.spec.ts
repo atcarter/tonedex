@@ -28,7 +28,10 @@ test.describe("Phone screens", ON_PHONE, () => {
     await page.addStyleTag({
       content: ".tsqd-parent-container { display: none !important; }",
     });
-    await expect(page).toHaveScreenshot(`${name}.png`);
+    // Absorbs antialiasing drift from browser bumps; layout changes move more pixels
+    await expect(page).toHaveScreenshot(`${name}.png`, {
+      maxDiffPixelRatio: 0.01,
+    });
   };
 
   test("dex list", async ({ page }) => {
