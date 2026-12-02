@@ -1,10 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
-  GAME,
-  SPRIGATITO,
-  SPRIGATITO_DETAIL,
+  DEX,
+  detailFor,
   mockAuthenticatedRoutes,
-  mockPublicGameRoutes,
+  mockPager,
   seedAuthState,
   touchDrag,
   type Point,
@@ -13,78 +12,6 @@ import {
 // Previous and next on the detail page, through the URL's dex view.
 
 const API = "http://localhost:3000";
-
-const DEX = [
-  SPRIGATITO,
-  {
-    id: 907,
-    name: "floragato",
-    types: ["grass"],
-    sprite_url: "",
-    pokedex_number: 2,
-  },
-  {
-    id: 908,
-    name: "meowscarada",
-    types: ["grass", "dark"],
-    sprite_url: "",
-    pokedex_number: 3,
-  },
-];
-
-// Enough moves to make the page several screens tall
-const MOVES = Array.from({ length: 40 }, (_, i) => ({
-  name: `move-${i + 1}`,
-  level_learned: i + 1,
-  learn_method: "level-up",
-}));
-
-function detailFor(name: string) {
-  const i = DEX.findIndex((p) => p.name === name);
-  return {
-    ...SPRIGATITO_DETAIL,
-    pokemon: { ...SPRIGATITO_DETAIL.pokemon, ...DEX[i] },
-    moves: MOVES,
-    neighbors: { previous: DEX[i - 1] ?? null, next: DEX[i + 1] ?? null },
-  };
-}
-
-// Returns the detail requests made, by Pokémon name
-async function mockPager(page: Page) {
-  const requests: string[] = [];
-  await mockPublicGameRoutes(page);
-  await page.route(`${API}/api/v1/games/1*`, (r) =>
-    r.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        game: GAME,
-        pokemons: DEX,
-        available_types: ["dark", "grass"],
-        pokemon_ids: DEX.map((p) => p.id),
-        dex_numbers: DEX.map((p) => p.pokedex_number),
-        pagination: {
-          total: 3,
-          limit: 40,
-          offset: 0,
-          has_more: false,
-          seeding: false,
-        },
-      }),
-    }),
-  );
-  await page.route(
-    /\/api\/v1\/pokemon\/(sprigatito|floragato|meowscarada)(\?|$)/,
-    (r) => {
-      const name = new URL(r.request().url()).pathname.split("/").pop()!;
-      requests.push(name);
-      return r.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify(detailFor(name)),
-      });
-    },
-  );
-  return requests;
-}
 
 const formatted = (name: string) => name[0].toUpperCase() + name.slice(1);
 const heading = (page: Page, name: string) =>
