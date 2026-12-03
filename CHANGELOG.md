@@ -6,6 +6,9 @@ Changes are listed newest first. Each entry notes the affected layer and the pri
 
 ## 2026-12-02
 
+### Backend
+- **Security:** `backend/.ruby-version` moves from 4.0.9 to 4.0.10, so local and CI Ruby match the `ruby:4.0.10-slim` base image. Brakeman 8.1.1 reports Ruby 4.0.9 for CVE-2026-132825 (remote code execution), fixed in 4.0.10. CI's `ruby/setup-ruby` v1.342.0 already installs 4.0.10. Ruby 4.0.10 ships the default json 2.18.3, which fixes CVE-2026-33210, so `.trivyignore` drops that entry. (OWASP A06 — Vulnerable and Outdated Components)
+
 ### Frontend
 - Tests: the Playwright suite runs on an iPhone 15 (WebKit) and a Pixel 7 (Chromium) as well as desktop Chrome. Tests tagged `@phone` (`ON_PHONE` in `e2e/fixtures.ts`) run on both phones instead of desktop: the detail page's Previous and Next and swipe, the phone dex, header and page layouts, the favorites touch reorder, scroll restoration and the phone axe audit. The other 375px checks (encounters, evolution chain, team builder and analysis, type matchups) stay on desktop Chrome. Playwright can't send touch moves to WebKit, so there `touchDrag` dispatches the pointer events a finger would: the app's handlers run, but the browser never pans or scrolls. The three tests of the browser's own panning (a vertical drag on the detail page, a sideways scroller inside it, a swipe on a favorites card) call `needsRealTouch` and skip on WebKit, as do the notch tests, whose safe-area insets only Chromium can emulate. Neither project is a real phone.
 - Tests: `e2e/phone-screens.spec.ts` compares the dex, a detail page with Previous and Next, the team builder and Favorites on both phones with committed screenshots, so a UI change shows each screen before and after in its pull request. The baselines are rendered in Playwright's Linux Docker image: `npm run test:e2e:docker` runs the suite there, and `-- --update-snapshots` rewrites them. On macOS a plain `npm run test:e2e` skips the comparisons.

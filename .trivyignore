@@ -2,6 +2,3 @@
 
 # frontend/Dockerfile runs as root: dev-only image; production serves the SPA as a static site.
 DS-0002
-
-# Ruby 4.0.9's default json 2.18.0; the app loads bundled json 3.1.0 and never parses with allow_duplicate_key: false.
-CVE-2026-33210
