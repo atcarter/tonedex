@@ -1,9 +1,10 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { ThemeProvider as SCThemeProvider } from "styled-components";
 import { ThemeProvider } from "@mui/material/styles";
 import { TeamBuilderPage } from "./TeamBuilderPage";
 import { buildTheme } from "../theme";
+import { UiContext } from "../contexts/UiContext";
 import type { Pokemon } from "../types";
 
 vi.mock("../hooks/useGames", () => ({ useGames: vi.fn() }));
@@ -48,7 +49,7 @@ function setup(
     gamesQuery as unknown as ReturnType<typeof useGames>,
   );
   vi.mocked(useGame).mockReturnValue({
-    data: { pages: [{ pokemons: POKEMONS }] },
+    data: { pages: [{ pokemons: POKEMONS, pagination: {} }] },
     isLoading: false,
     hasNextPage: false,
     isFetchingNextPage: false,
@@ -56,19 +57,40 @@ function setup(
   } as unknown as ReturnType<typeof useGame>);
 
   render(
-    <ThemeProvider theme={theme}>
-      <SCThemeProvider theme={theme}>
-        <MemoryRouter initialEntries={[route]}>
-          <Routes>
-            <Route path="/game/:gameId/team" element={<TeamBuilderPage />} />
-            <Route
-              path="/game/:gameId/pokemon/:pokemonName"
-              element={<p>detail page</p>}
-            />
-          </Routes>
-        </MemoryRouter>
-      </SCThemeProvider>
-    </ThemeProvider>,
+    <UiContext.Provider value={{ showToast } as never}>
+      <ThemeProvider theme={theme}>
+        <SCThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={[route]}>
+            <Routes>
+              <Route
+                path="/game/:gameId/team"
+                element={
+                  <>
+                    <TeamBuilderPage />
+                    <Search />
+                  </>
+                }
+              />
+              <Route
+                path="/game/:gameId/pokemon/:pokemonName"
+                element={<p>detail page</p>}
+              />
+            </Routes>
+          </MemoryRouter>
+        </SCThemeProvider>
+      </ThemeProvider>
+    </UiContext.Provider>,
+  );
+}
+
+const showToast = vi.fn();
+
+// The page's query string, decoded, for checking the team in the URL
+function Search() {
+  return (
+    <output data-testid="search">
+      {decodeURIComponent(useLocation().search)}
+    </output>
   );
 }
 
@@ -76,7 +98,10 @@ const toggle = () => screen.getByRole("button", { name: /picker/ });
 const addByName = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name: new RegExp(name, "i") }));
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  showToast.mockClear();
+});
 
 describe("TeamBuilderPage picker", () => {
   it("collapses automatically when the sixth member is added", async () => {
@@ -189,5 +214,79 @@ describe("TeamBuilderPage game lookup", () => {
     expect(screen.getByText("Loading…")).toBeInTheDocument();
     expect(screen.queryAllByTestId("team-slot")).toHaveLength(0);
     expect(screen.queryByText("Team Builder")).not.toBeInTheDocument();
+  });
+});
+
+describe("TeamBuilderPage share link", () => {
+  const writeText = vi.fn();
+  beforeEach(() => {
+    writeText.mockReset();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+  });
+
+  it("keeps the team in the URL as it changes", () => {
+    setup(POKEMONS.slice(0, 1));
+    expect(screen.getByTestId("search")).toHaveTextContent(
+      "?members=sprigatito",
+    );
+
+    addByName("pawmi");
+    expect(screen.getByTestId("search")).toHaveTextContent(
+      "?members=sprigatito,pawmi",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear team" }));
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+  });
+
+  it("shows the team from an opened link", () => {
+    setup([], { route: "/game/scarlet/team?members=quaxly,fuecoco" });
+    expect(
+      screen.getAllByRole("link").map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/game/scarlet/pokemon/quaxly",
+      "/game/scarlet/pokemon/fuecoco",
+    ]);
+  });
+
+  it("copies the page's link and confirms it", async () => {
+    writeText.mockResolvedValue(undefined);
+    setup(POKEMONS.slice(0, 2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith({
+        message: "Link copied",
+        severity: "success",
+      }),
+    );
+    expect(writeText).toHaveBeenCalledWith(window.location.href);
+  });
+
+  it("points to the address bar when the Clipboard API is missing", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    });
+    setup(POKEMONS.slice(0, 2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+
+    await waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith(
+        expect.objectContaining({ severity: "info" }),
+      ),
+    );
+  });
+
+  it("hides Copy link for an empty team", () => {
+    setup();
+    expect(
+      screen.queryByRole("button", { name: "Copy link" }),
+    ).not.toBeInTheDocument();
   });
 });
