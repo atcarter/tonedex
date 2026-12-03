@@ -4,6 +4,13 @@ Changes are listed newest first. Each entry notes the affected layer and the pri
 
 ---
 
+## 2026-12-03
+
+### Frontend
+- **New:** team builder links are shareable. The team lives in the URL (`/game/scarlet/team?members=sprigatito,pawmi`, species names in team order), and adding, removing or clearing members rewrites it in place (`replace`, so Back leaves the page in one step). The six-member cap and dedupe still apply; unknown names and any past the sixth drop out quietly. A "Copy link" button (`phoneButton`, 48px on phones) copies the page's address and shows a "Link copied" toast, or points to the address bar where the Clipboard API is unavailable. localStorage keeps each game's last team: a team URL without `members` restores it, and a team opened from a link becomes the saved team. Names the saved team can't render resolve against the game's national view, fetched only then. If that lookup fails, the names stay in the link and the page shows "Could not load this team" with a Retry button. `useFetchAllPages` now pulls every page for both the picker and that lookup, and stops at a failed page instead of re-requesting it in a loop; the picker shows "Could not load the dex" with Retry. Covered by `useTeam.test.tsx`, `TeamBuilderPage.test.tsx` and `e2e/team-builder.spec.ts`, which copies a link and opens it in a fresh browser on desktop and both phones; the phone team screenshots now show the button. ADR-013.
+
+---
+
 ## 2026-12-02
 
 ### Backend

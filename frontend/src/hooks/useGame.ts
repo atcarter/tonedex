@@ -5,7 +5,11 @@ import type { DexView, GameResponse } from "../types";
 
 export const PAGE_SIZE = 40;
 
-export function useGame(gameId: number, dex: DexView = "regional") {
+export function useGame(
+  gameId: number,
+  dex: DexView = "regional",
+  enabled = true,
+) {
   return useInfiniteQuery<GameResponse>({
     queryKey: ["game", gameId, dex],
     queryFn: ({ pageParam }) =>
@@ -24,6 +28,6 @@ export function useGame(gameId: number, dex: DexView = "regional") {
       const pages = query.state.data?.pages;
       return pages?.[pages.length - 1]?.pagination.seeding ? 5000 : false;
     },
-    enabled: !!gameId,
+    enabled: !!gameId && enabled,
   });
 }

@@ -2,12 +2,13 @@ import { test, expect, type Page } from "@playwright/test";
 import {
   GAME,
   GAME_PAGE_RESPONSE,
+  ON_PHONE,
   SPRIGATITO,
   SPRIGATITO_DETAIL,
   mockPublicGameRoutes,
 } from "./fixtures";
 
-// Picker collapse, slot links and the defense entries, desktop and phone.
+// Picker collapse, slot links, the defense entries and share links, desktop and phone.
 
 const API = "http://localhost:3000";
 
@@ -22,7 +23,7 @@ const DEX = [
   { id: 957, name: "tinkatink", types: ["fairy", "steel"] },
 ].map((p, i) => ({ sprite_url: "", pokedex_number: i + 1, ...p }));
 
-async function openTeamBuilder(page: Page, team: typeof DEX = []) {
+async function mockTeamRoutes(page: Page) {
   await mockPublicGameRoutes(page);
   // Registered last, so it wins over the one-Pokémon fixture
   await page.route(`${API}/api/v1/games/1*`, (r) =>
@@ -43,6 +44,10 @@ async function openTeamBuilder(page: Page, team: typeof DEX = []) {
       body: JSON.stringify(SPRIGATITO_DETAIL),
     }),
   );
+}
+
+async function openTeamBuilder(page: Page, team: typeof DEX = []) {
+  await mockTeamRoutes(page);
   await page.addInitScript((value) => {
     if (!sessionStorage.getItem("seeded")) {
       localStorage.setItem("pokedex_team_1", value);
@@ -135,7 +140,12 @@ for (const viewport of VIEWPORTS) {
       await openTeamBuilder(page, DEX.slice(0, 2));
       await expect(page.getByTestId("team-slot")).toHaveCount(2);
 
-      for (const name of ["Clear team", "remove sprigatito", /picker/]) {
+      for (const name of [
+        "Copy link",
+        "Clear team",
+        "remove sprigatito",
+        /picker/,
+      ]) {
         const box = (await page.getByRole("button", { name }).boundingBox())!;
         if (viewport.label === "phone") {
           expect(box.width).toBeGreaterThanOrEqual(48);
@@ -153,7 +163,9 @@ for (const viewport of VIEWPORTS) {
 
       await page.getByRole("button", { name: "remove fuecoco" }).click();
       await expect(page.getByTestId("team-slot")).toHaveCount(2);
-      await expect(page).toHaveURL(/\/game\/scarlet\/team$/);
+      await expect(page).toHaveURL(
+        /\/game\/scarlet\/team\?members=sprigatito,floragato$/,
+      );
 
       await page.getByRole("link", { name: /Sprigatito/ }).click();
       await expect(page).toHaveURL(/\/game\/scarlet\/pokemon\/sprigatito$/);
@@ -175,4 +187,68 @@ for (const viewport of VIEWPORTS) {
       expect(overflowing).toEqual([]);
     });
   });
+}
+
+// Desktop, then both phones (@phone runs on the iPhone and Android projects)
+for (const [label, tag] of [
+  ["desktop", {}],
+  ["phone", ON_PHONE],
+] as const) {
+  test(
+    `a team's copied link opens the same team in a fresh browser (${label})`,
+    tag,
+    async ({ page, browser }, testInfo) => {
+      // Records what Copy link writes, the same on every engine
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          configurable: true,
+          value: {
+            writeText: async (text: string) => {
+              (window as unknown as { copied: string }).copied = text;
+            },
+          },
+        });
+      });
+      await openTeamBuilder(page);
+
+      for (const name of ["Quaxly", "Sprigatito", "Pawmi"]) {
+        await page.getByRole("button", { name, exact: true }).click();
+      }
+      await page.getByRole("button", { name: "remove sprigatito" }).click();
+      await expect(page).toHaveURL(
+        /\/game\/scarlet\/team\?members=quaxly,pawmi$/,
+      );
+
+      await page.getByRole("button", { name: "Copy link" }).click();
+      await expect(page.getByRole("alert")).toHaveText("Link copied");
+      const link = await page.evaluate(
+        () => (window as unknown as { copied: string }).copied,
+      );
+      expect(link).toBe(page.url());
+
+      // No saved team there: the link alone carries it
+      const { viewport, isMobile, hasTouch, userAgent, deviceScaleFactor } =
+        testInfo.project.use;
+      const fresh = await browser.newContext({
+        viewport,
+        isMobile,
+        hasTouch,
+        userAgent,
+        deviceScaleFactor,
+      });
+      try {
+        const other = await fresh.newPage();
+        await mockTeamRoutes(other);
+        await other.goto(link);
+
+        await expect(other.getByTestId("team-slot")).toHaveCount(2);
+        await expect(
+          other.getByTestId("team-slot").getByRole("link"),
+        ).toHaveText([/Quaxly/, /Pawmi/]);
+        await expect(other).toHaveURL(link);
+      } finally {
+        await fresh.close();
+      }
+    },
+  );
 }

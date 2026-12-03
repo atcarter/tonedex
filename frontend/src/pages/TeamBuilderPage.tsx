@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { Link } from "react-router-dom";
 import TextField from "@mui/material/TextField";
@@ -8,11 +8,14 @@ import Collapse from "@mui/material/Collapse";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
+import LinkIcon from "@mui/icons-material/Link";
 import { alpha } from "@mui/material/styles";
 import type { Pokemon } from "../types";
 import { useRouteGame } from "../hooks/useRouteGame";
 import { useGame } from "../hooks/useGame";
 import { useDexView } from "../hooks/useDexView";
+import { useFetchAllPages } from "../hooks/useFetchAllPages";
+import { useUi } from "../hooks/useUi";
 import { DexToggle } from "../components/DexToggle";
 import { useTeam, MAX_TEAM_SIZE } from "../hooks/useTeam";
 import { TeamAnalysis } from "../components/team/TeamAnalysis";
@@ -147,6 +150,10 @@ const ClearTeamButton = styled(Button)`
   ${phoneButton}
 ` as typeof Button;
 
+const CopyLinkButton = styled(Button)`
+  ${phoneButton}
+` as typeof Button;
+
 // ── Picker ───────────────────────────────────────────────────────────────────
 
 // open, collapsed by the user, or collapsed because the team filled up
@@ -246,6 +253,34 @@ const LoadingRow = styled.div`
   padding: 12px 0;
 `;
 
+const ErrorRow = styled(LoadingRow)`
+  color: ${({ theme }) =>
+    theme.palette.mode === "dark"
+      ? theme.palette.error.light
+      : theme.palette.error.dark};
+`;
+
+const RetryButton = styled(Button)`
+  ${phoneButton}
+` as typeof Button;
+
+function LoadError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <ErrorRow role="alert">
+      {message}
+      <RetryButton size="small" onClick={onRetry}>
+        Retry
+      </RetryButton>
+    </ErrorRow>
+  );
+}
+
 export function TeamBuilderPage() {
   const {
     game,
@@ -258,10 +293,35 @@ export function TeamBuilderPage() {
 
   // The picker offers the view chosen on the game page
   const [dex, setDex] = useDexView();
-  const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useGame(numericGameId, dex);
-  const { team, addMember, removeMember, clearTeam, hasMember, isFull } =
-    useTeam(numericGameId);
+  const dexQuery = useGame(numericGameId, dex);
+  const { data, isLoading, hasNextPage, isFetchingNextPage } = dexQuery;
+  const dexFailed = dexQuery.isError && !dexQuery.isFetching;
+  const {
+    team,
+    pending,
+    lookupFailed,
+    retryLookup,
+    addMember,
+    removeMember,
+    clearTeam,
+    hasMember,
+    isFull,
+  } = useTeam(numericGameId);
+  const { showToast } = useUi();
+
+  // The URL holds the team, so the page's own address is the share link
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      showToast({ message: "Link copied", severity: "success" });
+    } catch {
+      // No Clipboard API (insecure origin, older browser) or permission denied
+      showToast({
+        message: "Couldn't copy. Share the address bar link instead.",
+        severity: "info",
+      });
+    }
+  };
 
   const [filter, setFilter] = useState("");
 
@@ -288,11 +348,7 @@ export function TeamBuilderPage() {
   };
 
   // Team building needs the whole dex available in the picker — pull all pages
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  useFetchAllPages(dexQuery);
 
   const candidates = useMemo(() => {
     const pokemons: Pokemon[] = data?.pages.flatMap((p) => p.pokemons) ?? [];
@@ -326,13 +382,22 @@ export function TeamBuilderPage() {
         {game && <GameName>{formatName(game.name)}</GameName>}
         <DexToggle value={dex} onChange={setDex} />
         {team.length > 0 && (
+          <CopyLinkButton
+            size="small"
+            startIcon={<LinkIcon />}
+            onClick={copyLink}
+            sx={{ ml: "auto" }}
+          >
+            Copy link
+          </CopyLinkButton>
+        )}
+        {team.length > 0 && (
           <ClearTeamButton
             size="small"
             color="error"
             onClick={clearTeam}
             // error.main fails 4.5:1 on the light page background
             sx={(theme) => ({
-              ml: "auto",
               color:
                 theme.palette.mode === "dark"
                   ? theme.palette.error.light
@@ -343,6 +408,16 @@ export function TeamBuilderPage() {
           </ClearTeamButton>
         )}
       </HeaderRow>
+
+      {pending && (
+        <LoadingRow>
+          <CircularProgress size={14} sx={{ color: "primary.main" }} />
+          Loading the team…
+        </LoadingRow>
+      )}
+      {lookupFailed && (
+        <LoadError message="Could not load this team" onRetry={retryLookup} />
+      )}
 
       <SlotsGrid>
         {team.map((member) => (
@@ -358,7 +433,7 @@ export function TeamBuilderPage() {
             </SlotLink>
             <RemoveButton
               aria-label={`remove ${member.name}`}
-              onClick={() => removeMember(member.id)}
+              onClick={() => removeMember(member.name)}
             >
               <CloseIcon />
             </RemoveButton>
@@ -403,11 +478,18 @@ export function TeamBuilderPage() {
           </LoadingRow>
         ) : (
           <>
-            {(hasNextPage || isFetchingNextPage) && (
-              <LoadingRow>
-                <CircularProgress size={14} sx={{ color: "primary.main" }} />
-                Loading the full dex…
-              </LoadingRow>
+            {dexFailed ? (
+              <LoadError
+                message="Could not load the dex"
+                onRetry={() => dexQuery.refetch()}
+              />
+            ) : (
+              (hasNextPage || isFetchingNextPage) && (
+                <LoadingRow>
+                  <CircularProgress size={14} sx={{ color: "primary.main" }} />
+                  Loading the full dex…
+                </LoadingRow>
+              )
             )}
             <PickerGrid>
               {candidates.map((pokemon) => (

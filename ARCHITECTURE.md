@@ -72,7 +72,7 @@ Server state and UI state are deliberately separated:
 | Search suggestions | TanStack Query | Short-lived — `staleTime` 5 min, previous results kept while typing |
 | selectedGame, token, currentUser | AppContext | Auth + game state — not server data |
 | toast, colorMode | UiContext | Ephemeral UI state, kept apart so toast churn doesn't re-render auth/game consumers |
-| Team | `useTeam` (localStorage) | Per-game scratch team, usable signed-out |
+| Team | `useTeam` (URL `?members=`, localStorage) | Per-game team, shareable as a link and usable signed-out; localStorage keeps the last team per game (ADR-013) |
 
 See ADR-007 for the full rationale.
 
@@ -82,9 +82,13 @@ The URL is the source of truth for the selected game (ADR-005). The game segment
 
 Switching games keeps the current page where it can: the team builder stays on `/game/<new>/team`, and a detail page stays on that Pokémon when the detail endpoint returns a `pokedex_number` for it in the new game (fetched under the detail page's own query key, so it renders from cache); otherwise the switch goes to the new game's dex. The `?dex=` view carries over.
 
+### Team Links
+
+The team builder's URL holds the team: `?members=` lists species names in team order (ADR-013). `useTeam` parses it (lowercased, deduped, first six) and writes every add, remove and clear back with `replace`. A bare team URL gets the game's saved team (`pokedex_team_<gameId>` in localStorage), and any team the URL shows is saved. Members the saved team can't render resolve against the game's national view (`useGame(gameId, "national")`, fetched in full by `useFetchAllPages` only while a name is unresolved); a name still unknown once it has loaded drops out of the URL. If the lookup fails, the names stay and the page offers Retry; `useFetchAllPages` stops at a failed page until a refetch succeeds, for the picker too. "Copy link" copies `window.location.href` and confirms with the toast.
+
 ### Navigation
 
-`App.tsx` acts on every path change. A push or replace starts the new page at the top; Back and Forward (`POP`) keep the offset the browser restores. Search-only changes (`?dex=`, `?loaded=`) don't scroll. Focus then moves to `<main>`, except on the first load and after a previous/next move (`state.neighbor`), which keeps focus on the pressed control.
+`App.tsx` acts on every path change. A push or replace starts the new page at the top; Back and Forward (`POP`) keep the offset the browser restores. Search-only changes (`?dex=`, `?loaded=`, `?members=`) don't scroll. Focus then moves to `<main>`, except on the first load and after a previous/next move (`state.neighbor`), which keeps focus on the pressed control.
 
 ### Query Key Conventions
 
@@ -257,3 +261,4 @@ The api, worker, database and Key Value all run in region ohio; the database and
 | 010 | Encounter locations read cache-only, warmed by a job and settled per game |
 | 011 | Type matchups computed in the SPA, per generation, with one ability folded in |
 | 012 | Previous and next on the detail page: neighbors from the API, one replacing move |
+| 013 | The team builder's team lives in the URL; localStorage keeps the last team per game |
