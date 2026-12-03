@@ -12,12 +12,13 @@ function mon(id: number, name = `mon-${id}`): Pokemon {
 }
 
 // What the national lookup returns; `undefined` while it loads
-function mockNational(pokemons?: Pokemon[]) {
+function mockNational(pokemons?: Pokemon[], state: object = {}) {
   vi.mocked(useGame).mockReturnValue({
     data: pokemons && { pages: [{ pokemons, pagination: {} }] },
     hasNextPage: false,
     isFetchingNextPage: false,
     fetchNextPage: vi.fn(),
+    ...state,
   } as unknown as ReturnType<typeof useGame>);
 }
 
@@ -28,7 +29,7 @@ function renderTeam(url = "/game/scarlet/team", gameId = 1) {
   return renderHook(
     ({ id }: { id: number }) => ({
       ...useTeam(id),
-      search: decodeURIComponent(useLocation().search),
+      search: useLocation().search,
       navigationType: useNavigationType(),
     }),
     { wrapper, initialProps: { id: gameId } },
@@ -142,6 +143,45 @@ describe("useTeam", () => {
     expect(names(result.current.team)).toEqual(["sprigatito"]);
     expect(result.current.search).toBe("?members=sprigatito,pawmi");
     expect(names(stored(1))).toEqual(["sprigatito"]);
+  });
+
+  it("keeps the names and offers a retry when the lookup fails", () => {
+    save(1, [mon(1, "sprigatito")]);
+    const refetch = vi.fn();
+    mockNational(undefined, { isError: true, isFetching: false, refetch });
+    const { result } = renderTeam(
+      "/game/scarlet/team?members=sprigatito,pawmi",
+    );
+
+    expect(result.current.pending).toBe(false);
+    expect(result.current.lookupFailed).toBe(true);
+    expect(names(result.current.team)).toEqual(["sprigatito"]);
+    expect(result.current.search).toBe("?members=sprigatito,pawmi");
+    expect(names(stored(1))).toEqual(["sprigatito"]);
+
+    act(() => void result.current.retryLookup());
+    expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the lookup as pending again while a retry runs", () => {
+    mockNational(undefined, { isError: true, isFetching: true });
+    const { result } = renderTeam("/game/scarlet/team?members=pawmi");
+
+    expect(result.current.pending).toBe(true);
+    expect(result.current.lookupFailed).toBe(false);
+  });
+
+  it("unescapes the commas another param's update escaped", () => {
+    save(1, [mon(1, "sprigatito"), mon(2, "pawmi")]);
+    // What the dex toggle's setSearchParams leaves behind
+    const { result } = renderTeam(
+      "/game/scarlet/team?members=sprigatito%2Cpawmi&dex=national",
+    );
+
+    expect(result.current.search).toBe(
+      "?members=sprigatito,pawmi&dex=national",
+    );
+    expect(result.current.navigationType).toBe("REPLACE");
   });
 
   it("only looks names up when the saved team can't render them", () => {

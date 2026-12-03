@@ -13,7 +13,7 @@ The team builder kept each game's team only in localStorage (`pokedex_team_<game
 
 **localStorage remembers the last team per game.** A team URL without `members` (the nav link, a game switch) gets the saved team written into it. Any team the URL shows, an opened link included, is saved for that game. The saved copies keep their slim shape (id, name, types, sprite, number). The hook reads them through `useSyncExternalStore`, and one effect writes both storage and the canonical URL, so an edit only changes the URL. If localStorage refuses a write, a session copy stands in.
 
-**Names resolve against the game.** Members the saved team can render need no request. Other names (someone else's link) are looked up in the game's national view, which contains the regional one (ADR-009), fetched in full only while such a name is outstanding. A name still unknown when that lookup finishes drops out of the URL, as do names past the sixth. Until then, unresolved names stay in the URL and the page shows "Loading the team…".
+**Names resolve against the game.** Members the saved team can render need no request. Other names (someone else's link) are looked up in the game's national view, which contains the regional one (ADR-009), fetched in full only while such a name is outstanding. A name still unknown when that lookup finishes drops out of the URL, as do names past the sixth. Until then, unresolved names stay in the URL and the page shows "Loading the team…". If the lookup fails they still stay, and the page shows "Could not load this team" with a Retry button that refetches it.
 
 **Copy link** copies `window.location.href` with the Clipboard API and confirms with the "Link copied" toast (an MUI `Alert`, announced by screen readers). Where the Clipboard API is missing or refused, the toast points to the address bar instead.
 
@@ -27,7 +27,7 @@ The team builder kept each game's team only in localStorage (`pokedex_team_<game
 **Negative:**
 - Opening a shared link replaces the recipient's saved team for that game.
 - Resolving an unknown name fetches the game's whole national view (about 19 pages of 40 in Scarlet/Violet), and on a game whose national view isn't seeded yet it waits for `SeedNationalDexJob`.
-- If that lookup fails, the unresolved names stay pending rather than being dropped, so a network error never shortens a shared team.
+- If that lookup fails, the unresolved names stay in the URL until a retry succeeds rather than being dropped, so a network error never shortens a shared team.
 
 ## Alternatives Considered
 

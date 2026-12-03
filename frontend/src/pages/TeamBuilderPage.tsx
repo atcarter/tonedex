@@ -253,6 +253,34 @@ const LoadingRow = styled.div`
   padding: 12px 0;
 `;
 
+const ErrorRow = styled(LoadingRow)`
+  color: ${({ theme }) =>
+    theme.palette.mode === "dark"
+      ? theme.palette.error.light
+      : theme.palette.error.dark};
+`;
+
+const RetryButton = styled(Button)`
+  ${phoneButton}
+` as typeof Button;
+
+function LoadError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <ErrorRow role="alert">
+      {message}
+      <RetryButton size="small" onClick={onRetry}>
+        Retry
+      </RetryButton>
+    </ErrorRow>
+  );
+}
+
 export function TeamBuilderPage() {
   const {
     game,
@@ -267,9 +295,12 @@ export function TeamBuilderPage() {
   const [dex, setDex] = useDexView();
   const dexQuery = useGame(numericGameId, dex);
   const { data, isLoading, hasNextPage, isFetchingNextPage } = dexQuery;
+  const dexFailed = dexQuery.isError && !dexQuery.isFetching;
   const {
     team,
     pending,
+    lookupFailed,
+    retryLookup,
     addMember,
     removeMember,
     clearTeam,
@@ -384,6 +415,9 @@ export function TeamBuilderPage() {
           Loading the team…
         </LoadingRow>
       )}
+      {lookupFailed && (
+        <LoadError message="Could not load this team" onRetry={retryLookup} />
+      )}
 
       <SlotsGrid>
         {team.map((member) => (
@@ -444,11 +478,18 @@ export function TeamBuilderPage() {
           </LoadingRow>
         ) : (
           <>
-            {(hasNextPage || isFetchingNextPage) && (
-              <LoadingRow>
-                <CircularProgress size={14} sx={{ color: "primary.main" }} />
-                Loading the full dex…
-              </LoadingRow>
+            {dexFailed ? (
+              <LoadError
+                message="Could not load the dex"
+                onRetry={() => dexQuery.refetch()}
+              />
+            ) : (
+              (hasNextPage || isFetchingNextPage) && (
+                <LoadingRow>
+                  <CircularProgress size={14} sx={{ color: "primary.main" }} />
+                  Loading the full dex…
+                </LoadingRow>
+              )
             )}
             <PickerGrid>
               {candidates.map((pokemon) => (

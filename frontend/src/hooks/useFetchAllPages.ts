@@ -2,19 +2,22 @@ import { useEffect } from "react";
 
 interface PagedQuery {
   hasNextPage: boolean;
-  isFetchingNextPage: boolean;
+  isFetching: boolean;
+  isFetchNextPageError: boolean;
   fetchNextPage: () => unknown;
 }
 
-// Keeps fetching until an infinite query holds every page
+// Keeps fetching until an infinite query holds every page. A failed page
+// stops it until a refetch succeeds, so an outage isn't hammered.
 export function useFetchAllPages({
   hasNextPage,
-  isFetchingNextPage,
+  isFetching,
+  isFetchNextPageError,
   fetchNextPage,
 }: PagedQuery) {
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) {
+    if (hasNextPage && !isFetching && !isFetchNextPageError) {
       fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 }

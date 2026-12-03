@@ -84,7 +84,7 @@ Switching games keeps the current page where it can: the team builder stays on `
 
 ### Team Links
 
-The team builder's URL holds the team: `?members=` lists species names in team order (ADR-013). `useTeam` parses it (lowercased, deduped, first six) and writes every add, remove and clear back with `replace`. A bare team URL gets the game's saved team (`pokedex_team_<gameId>` in localStorage), and any team the URL shows is saved. Members the saved team can't render resolve against the game's national view (`useGame(gameId, "national")`, fetched in full by `useFetchAllPages` only while a name is unresolved); a name still unknown once it has loaded drops out of the URL. "Copy link" copies `window.location.href` and confirms with the toast.
+The team builder's URL holds the team: `?members=` lists species names in team order (ADR-013). `useTeam` parses it (lowercased, deduped, first six) and writes every add, remove and clear back with `replace`. A bare team URL gets the game's saved team (`pokedex_team_<gameId>` in localStorage), and any team the URL shows is saved. Members the saved team can't render resolve against the game's national view (`useGame(gameId, "national")`, fetched in full by `useFetchAllPages` only while a name is unresolved); a name still unknown once it has loaded drops out of the URL. If the lookup fails, the names stay and the page offers Retry; `useFetchAllPages` stops at a failed page until a refetch succeeds, for the picker too. "Copy link" copies `window.location.href` and confirms with the toast.
 
 ### Navigation
 

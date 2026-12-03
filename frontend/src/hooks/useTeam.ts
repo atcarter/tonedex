@@ -130,19 +130,24 @@ export function useTeam(gameId: number) {
     );
     return names.flatMap((name) => known.get(name) ?? dex.get(name) ?? []);
   }, [names, known, pages]);
-  // Unknown names drop out only once the lookup has finished
-  const pending = team.length < names.length && !lookupDone;
+  // Unknown names drop out only once the lookup has finished, never on a failure
+  const unresolved = team.length < names.length && !lookupDone;
+  const lookupFailed = unresolved && national.isError && !national.isFetching;
+  const pending = unresolved && !lookupFailed;
+  const retryLookup = () => national.refetch();
 
   // The only writer of storage and the canonical URL: saves the team shown,
   // restores a saved team into a bare URL and drops unknown or excess names
   useEffect(() => {
-    if (!gameId || pending) return;
+    if (!gameId || unresolved) return;
     if (namesOf(saved) !== namesOf(team)) writeSaved(gameId, team.map(slim));
     const resolved = team.length > 0 ? team.map((m) => m.name) : null;
-    if (param !== (resolved?.join(",") ?? null)) {
-      navigate({ search: teamSearch(search, resolved) }, { replace: true });
+    // Raw search, so commas another param's update escaped are restored too
+    const canonical = teamSearch(search, resolved);
+    if (search !== canonical) {
+      navigate({ search: canonical }, { replace: true });
     }
-  }, [gameId, pending, saved, team, param, search, navigate]);
+  }, [gameId, unresolved, saved, team, search, navigate]);
 
   // Edits only change the URL, replacing the entry so Back leaves in one step.
   // An empty team is written as `?members=` so it isn't mistaken for a bare
@@ -171,6 +176,8 @@ export function useTeam(gameId: number) {
   return {
     team,
     pending,
+    lookupFailed,
+    retryLookup,
     addMember,
     removeMember,
     clearTeam,
