@@ -88,7 +88,7 @@ The team builder's URL holds the team: `?members=` lists species names in team o
 
 ### Navigation
 
-`App.tsx` acts on every path change. A push or replace starts the new page at the top; Back and Forward (`POP`) keep the offset the browser restores. Search-only changes (`?dex=`, `?loaded=`) don't scroll. Focus then moves to `<main>`, except on the first load and after a previous/next move (`state.neighbor`), which keeps focus on the pressed control.
+`App.tsx` acts on every path change. A push or replace starts the new page at the top; Back and Forward (`POP`) keep the offset the browser restores. Search-only changes (`?dex=`, `?loaded=`, `?members=`) don't scroll. Focus then moves to `<main>`, except on the first load and after a previous/next move (`state.neighbor`), which keeps focus on the pressed control.
 
 ### Query Key Conventions
 
