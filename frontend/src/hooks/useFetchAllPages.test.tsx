@@ -20,32 +20,47 @@ const later = <T,>(value: () => T) =>
   );
 
 // Three pages, 0 to 2, each pointing at the next
-function renderAllPages(fetchPage: (page: number) => Promise<number>) {
+function useAllPages(fetchPage: (page: number) => Promise<number>) {
+  const query = useInfiniteQuery({
+    queryKey: ["pages"],
+    queryFn: ({ pageParam }) => fetchPage(pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (last: number) => (last < 2 ? last + 1 : undefined),
+  });
+  useFetchAllPages(query);
+  return query;
+}
+
+function renderWithClient<T>(hook: () => T) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(
-    () => {
-      const query = useInfiniteQuery({
-        queryKey: ["pages"],
-        queryFn: ({ pageParam }) => fetchPage(pageParam),
-        initialPageParam: 0,
-        getNextPageParam: (last: number) => (last < 2 ? last + 1 : undefined),
-      });
-      useFetchAllPages(query);
-      return query;
-    },
-    { wrapper },
-  );
+  return renderHook(hook, { wrapper });
 }
+
+const renderAllPages = (fetchPage: (page: number) => Promise<number>) =>
+  renderWithClient(() => useAllPages(fetchPage));
 
 describe("useFetchAllPages", () => {
   it("fetches every page once", async () => {
     const fetchPage = vi.fn((page: number) => later(() => page));
     const { result } = renderAllPages(fetchPage);
+
+    await waitFor(() => expect(result.current.data?.pages).toEqual([0, 1, 2]));
+    expect(fetchPage.mock.calls).toEqual([[0], [1], [2]]);
+  });
+
+  it("requests each page once when two hooks read the same query", async () => {
+    const fetchPage = vi.fn((page: number) => later(() => page));
+    // The picker and the team lookup both on the national view
+    const { result } = renderWithClient(() => {
+      const query = useAllPages(fetchPage);
+      useAllPages(fetchPage);
+      return query;
+    });
 
     await waitFor(() => expect(result.current.data?.pages).toEqual([0, 1, 2]));
     expect(fetchPage.mock.calls).toEqual([[0], [1], [2]]);

@@ -4,7 +4,7 @@ interface PagedQuery {
   hasNextPage: boolean;
   isFetching: boolean;
   isFetchNextPageError: boolean;
-  fetchNextPage: () => unknown;
+  fetchNextPage: (options?: { cancelRefetch?: boolean }) => unknown;
 }
 
 // Keeps fetching until an infinite query holds every page. A failed page
@@ -17,7 +17,7 @@ export function useFetchAllPages({
 }: PagedQuery) {
   useEffect(() => {
     if (hasNextPage && !isFetching && !isFetchNextPageError) {
-      fetchNextPage();
+      fetchNextPage({ cancelRefetch: false });
     }
   }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 }
