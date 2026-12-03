@@ -55,6 +55,12 @@ test.describe("Phone screens", ON_PHONE, () => {
     await shot(page, "team");
   });
 
+  test("compare", async ({ page }) => {
+    await page.goto("/compare?left=sprigatito&right=meowscarada");
+    await expect(page.getByText("BASE STAT TOTAL")).toHaveCount(2);
+    await shot(page, "compare");
+  });
+
   test("favorites", async ({ page }) => {
     const favorites = DEX.map((p, i) => ({ ...p, favorite_id: i + 1 }));
     await page.route(`${API}/api/v1/favorites`, (r) =>

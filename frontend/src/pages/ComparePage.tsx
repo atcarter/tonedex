@@ -14,6 +14,7 @@ import { useSuggestions } from "../hooks/useSuggestions";
 import { StatBars } from "../components/pokemon/StatBars";
 import { TypeBadge } from "../components/TypeBadge";
 import { formatName } from "../utils/formatters";
+import { phoneButton } from "../components/phoneButton";
 
 const PageWrapper = styled.div`
   max-width: 1000px;
@@ -158,6 +159,10 @@ const NameLink = styled(Link)`
   &:hover {
     text-decoration: underline;
   }
+`;
+
+const ClearButton = styled(IconButton)`
+  ${phoneButton}
 `;
 
 const Types = styled.div`
@@ -313,14 +318,14 @@ function CompareColumn({
                 <NameLink to={`/pokemon/${name}`} state={{ origin }}>
                   {formatName(details.name)}
                 </NameLink>
-                <IconButton
+                <ClearButton
                   size="small"
                   aria-label={`clear ${details.name}`}
                   onClick={onClear}
                   sx={{ ml: 0.5 }}
                 >
                   <CloseIcon sx={{ fontSize: 14 }} />
-                </IconButton>
+                </ClearButton>
               </Name>
               <Types>
                 {details.types.map((type) => (

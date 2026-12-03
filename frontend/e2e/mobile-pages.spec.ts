@@ -184,6 +184,12 @@ test.describe("Phone width: pages fit the viewport", ON_PHONE, () => {
     expect(second!.y).toBeGreaterThan(first!.y + first!.height);
     expect(first!.width).toBeGreaterThan(PHONE_WIDTH - 100);
 
+    for (const name of ["clear sprigatito", "clear floragato"]) {
+      const box = (await page.getByRole("button", { name }).boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(48);
+      expect(box.height).toBeGreaterThanOrEqual(48);
+    }
+
     expect(await pageScrollWidth(page)).toBe(PHONE_WIDTH);
   });
 

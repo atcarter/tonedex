@@ -8,11 +8,32 @@ import type {
   Neighbors,
 } from "../../hooks/useNeighbors";
 import { formatDexNumber, formatName } from "../../utils/formatters";
+import { phoneButton } from "../phoneButton";
+
+// The page's bottom padding on phones, so the bar covers nothing
+export const PHONE_BAR_HEIGHT =
+  "calc(57px + max(8px, env(safe-area-inset-bottom)))";
 
 const Nav = styled.nav`
   display: flex;
   gap: 4px;
   min-width: 0;
+
+  /* Phones: a bar fixed to the bottom, above the home indicator */
+  ${({ theme }) => theme.breakpoints.down("sm")} {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: ${({ theme }) => theme.zIndex.appBar};
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: ${({ theme }) => theme.palette.background.paper};
+    border-top: 1px solid ${({ theme }) => theme.palette.divider};
+  }
 `;
 
 // aria-disabled rather than disabled, so a pressed button keeps focus at an end
@@ -27,25 +48,35 @@ const NavButton = styled(Button)`
     cursor: default;
   }
 
+  ${phoneButton}
+
+  /* Solid on phones; an end stays readable but plainly off */
   ${({ theme }) => theme.breakpoints.down("sm")} {
-    min-height: 44px;
+    background: ${({ theme }) => theme.palette.primary.main} !important;
+    color: ${({ theme }) => theme.palette.primary.contrastText} !important;
+
+    &[aria-disabled="true"] {
+      background: transparent !important;
+      color: ${({ theme }) => theme.palette.text.secondary} !important;
+      box-shadow: inset 0 0 0 1px ${({ theme }) => theme.palette.divider};
+    }
   }
 ` as typeof Button;
 
 const Label = styled.span`
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-
-  ${({ theme }) => theme.breakpoints.down("sm")} {
-    max-width: 9ch;
-  }
 `;
 
-// Phones show the number only; both names don't fit beside Back
-const Name = styled.span<{ $optional: boolean }>`
-  ${({ theme, $optional }) =>
-    $optional && `${theme.breakpoints.down("sm")} { display: none; }`}
+// Desktop shows a bare chevron at an end
+const EndLabel = styled.span`
+  display: none;
+
+  ${({ theme }) => theme.breakpoints.down("sm")} {
+    display: inline;
+  }
 `;
 
 const WORD: Record<Neighbor, string> = { previous: "Previous", next: "Next" };
@@ -70,7 +101,6 @@ interface NeighborNavProps {
 export function NeighborNav({ neighbors, onGo }: NeighborNavProps) {
   const button = (to: Neighbor) => {
     const entry = neighbors?.[to] ?? null;
-    const number = entry?.pokedex_number;
     const label = entry
       ? `${WORD[to]} Pokémon: ${entryText(entry)}`
       : neighbors
@@ -86,14 +116,10 @@ export function NeighborNav({ neighbors, onGo }: NeighborNavProps) {
         endIcon={to === "next" ? <ChevronRightIcon /> : undefined}
         onClick={() => entry && onGo(to)}
       >
-        {entry && (
-          <Label>
-            {number != null && formatDexNumber(number)}
-            <Name $optional={number != null}>
-              {number != null && " "}
-              {formatName(entry.name)}
-            </Name>
-          </Label>
+        {entry ? (
+          <Label>{entryText(entry)}</Label>
+        ) : (
+          <EndLabel>{WORD[to]}</EndLabel>
         )}
       </NavButton>
     );

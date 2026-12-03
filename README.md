@@ -15,7 +15,7 @@ A dex for the game you're actually playing. Pick a Pokémon game and browse its 
 - **Game switching keeps your place:** switching games on the team builder stays on the team builder, and on a detail page stays on that Pokémon when the new game has it.
 - **Accounts:** sign in with Google to keep favorites (reorderable by mouse or touch drag, or by keyboard) and a caught tracker across devices.
 - **Phone layouts:** every page fits a 375px screen, and the header collapses to one row that hides while scrolling down.
-- **Dark mode** and accessibility work: AA contrast, keyboard-operable controls (previous/next included), focus management on navigation, and an axe audit of the detail, compare, team, favorites and 404 pages at desktop and phone widths in the end-to-end suite.
+- **Dark mode** and accessibility work: AA contrast, keyboard-operable controls (previous/next included), focus management on navigation, and an axe audit of the detail, compare, team, favorites and 404 pages at desktop and phone widths, and of the detail, compare and team pages in dark mode on phones, in the end-to-end suite.
 
 ## How it works
 
@@ -65,7 +65,7 @@ cd frontend && npm run test:e2e                 # Playwright (API calls are mock
 
 Each Playwright run starts its own Vite dev server on a free port and never reuses one, so separate copies of the repo can run e2e at the same time. To run against a dev server you already started, set `E2E_BASE_URL` (for example `E2E_BASE_URL=http://localhost:5173 npm run test:e2e`). It needs `npm ci` and `npx playwright install chromium webkit` in `frontend/` first. The phone runs and screenshot comparisons are described in [frontend/README.md](frontend/README.md#testing).
 
-The backend suite has about 190 RSpec examples, the frontend about 100 Vitest tests, and the end-to-end suite about 210 Playwright test runs across desktop Chrome, an iPhone and an Android phone.
+The backend suite has about 190 RSpec examples, the frontend about 100 Vitest tests, and the end-to-end suite about 230 Playwright test runs across desktop Chrome, an iPhone and an Android phone.
 
 The smoke suite (`frontend/e2e-smoke`, 18 tests) checks a live deployment without mocks, sign-in or writes: the API's health and game list, Scarlet's dex and a deep-linked detail page, and that no route triggers a Content Security Policy violation at desktop or phone width. `.github/workflows/smoke.yml` runs it against production every Sunday and on demand. To run it locally:
 

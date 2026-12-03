@@ -8,7 +8,7 @@ import type { Game } from "../../types";
 import { PokemonDetail } from "../PokemonDetail";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { LiveRegion } from "../LiveRegion";
-import { NeighborNav } from "./NeighborNav";
+import { NeighborNav, PHONE_BAR_HEIGHT } from "./NeighborNav";
 import { useDexView } from "../../hooks/useDexView";
 import { pokemonQueryOptions } from "../../hooks/usePokemon";
 import { useNeighbors, type Neighbor } from "../../hooks/useNeighbors";
@@ -17,9 +17,10 @@ import {
   useSwipeNavigation,
 } from "../../hooks/useSwipeNavigation";
 import { formatName } from "../../utils/formatters";
+import { phoneButton } from "../phoneButton";
 
 // The swipe surface: vertical pans and zoom stay the browser's
-const PageWrapper = styled.div`
+const PageWrapper = styled.div<{ $bar: boolean }>`
   /* A centred flex item shrinks to its content; fill up to the max instead */
   width: 100%;
   max-width: 900px;
@@ -34,6 +35,7 @@ const PageWrapper = styled.div`
     padding: 16px max(16px, env(safe-area-inset-right))
       max(16px, env(safe-area-inset-bottom))
       max(16px, env(safe-area-inset-left));
+    ${({ $bar }) => $bar && `padding-bottom: calc(16px + ${PHONE_BAR_HEIGHT});`}
   }
 `;
 
@@ -49,6 +51,8 @@ const BackButton = styled(Button)`
   color: ${({ theme }) => theme.palette.primary.main} !important;
   font-weight: 600 !important;
   flex-shrink: 0;
+
+  ${phoneButton}
 ` as typeof Button;
 
 // Arrow keys already mean something in these
@@ -158,7 +162,7 @@ export function PokemonPager({ pokemonName, game }: PokemonPagerProps) {
   const showNav = loading || hasNeighbor;
 
   return (
-    <PageWrapper ref={setSurface}>
+    <PageWrapper ref={setSurface} $bar={showNav}>
       <TopRow>
         <BackButton startIcon={<ArrowBackIcon />} onClick={() => navigate(-1)}>
           Back

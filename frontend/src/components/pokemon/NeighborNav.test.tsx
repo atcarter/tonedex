@@ -60,6 +60,8 @@ describe("NeighborNav", () => {
     });
     expect(previous).toHaveAttribute("aria-disabled", "true");
     expect(previous).not.toBeDisabled();
+    // Shown on phones only, where the bar keeps the button
+    expect(previous).toHaveTextContent(/^Previous$/);
     fireEvent.click(previous);
     expect(onGo).not.toHaveBeenCalled();
 

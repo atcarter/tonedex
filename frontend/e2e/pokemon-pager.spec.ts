@@ -188,28 +188,75 @@ test.describe("Previous and next (phone)", ON_PHONE, () => {
     hasTouch: true,
   });
 
-  test("the controls show the number only, beside Back, at 44px", async ({
+  const bar = (page: Page) =>
+    page.getByRole("navigation", { name: "Previous and next Pokémon" });
+
+  test("the controls are a bar fixed to the bottom, half each, 48px tall", async ({
     page,
   }) => {
     await mockPager(page);
     await page.goto("/game/scarlet/pokemon/floragato");
     await expect(heading(page, "Floragato")).toBeVisible();
 
-    await expect(nextButton(page)).toHaveText("#003", { useInnerText: true });
-    await expect(nextButton(page)).toHaveAccessibleName(
-      "Next Pokémon: #003 Meowscarada",
-    );
-    const back = (await page
-      .getByRole("button", { name: "Back" })
-      .boundingBox())!;
+    await expect(nextButton(page)).toHaveText("#003 Meowscarada", {
+      useInnerText: true,
+    });
+    await expect(previousButton(page)).toHaveText("#001 Sprigatito", {
+      useInnerText: true,
+    });
+    const box = (await bar(page).boundingBox())!;
+    expect(box).toMatchObject({ x: 0, width: 375 });
+    expect(box.y + box.height).toBe(812);
     for (const button of [previousButton(page), nextButton(page)]) {
-      const box = (await button.boundingBox())!;
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(
-        Math.abs(box.y + box.height / 2 - (back.y + back.height / 2)),
-      ).toBeLessThan(4);
-      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      const half = (await button.boundingBox())!;
+      expect(half.height).toBeGreaterThanOrEqual(48);
+      expect(half.width).toBeGreaterThan(375 / 2 - 16);
+      expect(half.y).toBeGreaterThan(box.y);
     }
+
+    // It stays put, and the page's end clears it
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    await expect
+      .poll(async () => (await bar(page).boundingBox())!.y)
+      .toBe(box.y);
+    const content = (await page.getByTestId("pager-content").boundingBox())!;
+    expect(content.y + content.height).toBeLessThanOrEqual(box.y);
+  });
+
+  test("at an end the button stays, disabled, and a long name is cut short", async ({
+    page,
+  }) => {
+    await mockPager(page);
+    const long = { ...DEX[1], name: "floragato-with-a-very-long-name" };
+    await page.route(`${API}/api/v1/pokemon/sprigatito*`, (r) =>
+      r.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          ...detailFor("sprigatito"),
+          neighbors: { previous: null, next: long },
+        }),
+      }),
+    );
+    await page.goto("/game/scarlet/pokemon/sprigatito");
+    await expect(heading(page, "Sprigatito")).toBeVisible();
+
+    await expect(previousButton(page)).toBeVisible();
+    await expect(previousButton(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(previousButton(page)).toHaveText("Previous", {
+      useInnerText: true,
+    });
+    const label = nextButton(page).locator("span", {
+      hasText: "Floragato With A Very Long Name",
+    });
+    const { scrollWidth, clientWidth } = await label.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(scrollWidth).toBeGreaterThan(clientWidth);
+    const next = (await nextButton(page).boundingBox())!;
+    expect(next.x + next.width).toBeLessThanOrEqual(375);
   });
 });
 
@@ -266,6 +313,64 @@ test.describe("Swipe (phone)", ON_PHONE, () => {
 
     await page.goBack();
     await expect(page).toHaveURL("/game/scarlet");
+  });
+
+  // iOS WebKit cancels the pointer once its own pan moves vertically at all
+  // (touch-action pan-y included), then keeps sending the touch's events
+  test("a swipe still moves after iOS cancels the pointer to pan", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName !== "webkit", "replays iOS WebKit's event order");
+    await open(page, "floragato");
+
+    const drag = await touchDrag(
+      page,
+      { x: 300, y: MID_Y },
+      { x: 100, y: MID_Y + 12 },
+      { panAfter: 2 },
+    );
+    expect(await transform(page)).toContain("translate3d(-");
+    await drag.release();
+    await expect(heading(page, "Meowscarada")).toBeVisible();
+  });
+
+  test("a sideways swipe cancels its touch moves; a vertical drag leaves them to the browser", async ({
+    page,
+  }) => {
+    await open(page, "floragato");
+    // Whether each move the browser let the page cancel was cancelled
+    await page.evaluate(() => {
+      const w = window as unknown as { moves: boolean[] };
+      w.moves = [];
+      window.addEventListener(
+        "touchmove",
+        (e) => e.cancelable && w.moves.push(e.defaultPrevented),
+        { passive: true },
+      );
+    });
+    const moves = async () => {
+      // Moves during a scroll can arrive after the finger lifts
+      await page.waitForTimeout(300);
+      return page.evaluate(() =>
+        (window as unknown as { moves: boolean[] }).moves.splice(0),
+      );
+    };
+
+    await swipe(page, [
+      { x: 200, y: 650 },
+      { x: 200, y: 450 },
+    ]);
+    const vertical = await moves();
+    expect(vertical.length).toBeGreaterThan(0);
+    expect(vertical).not.toContain(true);
+
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await swipe(page, left());
+    await expect(heading(page, "Meowscarada")).toBeVisible();
+    const sideways = await moves();
+    expect(sideways.length).toBeGreaterThan(0);
+    expect(sideways).not.toContain(false);
   });
 
   test("at an end the page lags the finger, then springs back", async ({

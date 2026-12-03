@@ -19,6 +19,7 @@ import { TeamAnalysis } from "../components/team/TeamAnalysis";
 import { TypeBadge } from "../components/TypeBadge";
 import { formatName } from "../utils/formatters";
 import { ErrorText } from "./GamePage.styles";
+import { phoneButton } from "../components/phoneButton";
 
 const PageWrapper = styled.div`
   max-width: 1000px;
@@ -134,13 +135,17 @@ const RemoveButton = styled(IconButton)`
     color: ${({ theme }) => theme.palette.text.secondary};
   }
 
-  /* Finger-sized target */
+  ${phoneButton}
+
   ${({ theme }) => theme.breakpoints.down("sm")} {
     top: 0 !important;
     right: 0 !important;
-    padding: 9px !important;
   }
 `;
+
+const ClearTeamButton = styled(Button)`
+  ${phoneButton}
+` as typeof Button;
 
 // ── Picker ───────────────────────────────────────────────────────────────────
 
@@ -155,10 +160,7 @@ const PickerToggle = styled(Button)<{ $open: boolean }>`
     transform: rotate(${({ $open }) => ($open ? "180deg" : "0deg")});
   }
 
-  /* Finger-sized target */
-  ${({ theme }) => theme.breakpoints.down("sm")} {
-    min-height: 44px;
-  }
+  ${phoneButton}
 `;
 
 const PickerSection = styled(Collapse)`
@@ -324,7 +326,7 @@ export function TeamBuilderPage() {
         {game && <GameName>{formatName(game.name)}</GameName>}
         <DexToggle value={dex} onChange={setDex} />
         {team.length > 0 && (
-          <Button
+          <ClearTeamButton
             size="small"
             color="error"
             onClick={clearTeam}
@@ -338,7 +340,7 @@ export function TeamBuilderPage() {
             })}
           >
             Clear team
-          </Button>
+          </ClearTeamButton>
         )}
       </HeaderRow>
 
