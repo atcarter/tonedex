@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import styled from "styled-components";
 import { Link } from "react-router-dom";
 import TextField from "@mui/material/TextField";
@@ -13,6 +13,7 @@ import type { Pokemon } from "../types";
 import { useRouteGame } from "../hooks/useRouteGame";
 import { useGame } from "../hooks/useGame";
 import { useDexView } from "../hooks/useDexView";
+import { useFetchAllPages } from "../hooks/useFetchAllPages";
 import { DexToggle } from "../components/DexToggle";
 import { useTeam, MAX_TEAM_SIZE } from "../hooks/useTeam";
 import { TeamAnalysis } from "../components/team/TeamAnalysis";
@@ -258,8 +259,8 @@ export function TeamBuilderPage() {
 
   // The picker offers the view chosen on the game page
   const [dex, setDex] = useDexView();
-  const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } =
-    useGame(numericGameId, dex);
+  const dexQuery = useGame(numericGameId, dex);
+  const { data, isLoading, hasNextPage, isFetchingNextPage } = dexQuery;
   const { team, addMember, removeMember, clearTeam, hasMember, isFull } =
     useTeam(numericGameId);
 
@@ -288,11 +289,7 @@ export function TeamBuilderPage() {
   };
 
   // Team building needs the whole dex available in the picker — pull all pages
-  useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  useFetchAllPages(dexQuery);
 
   const candidates = useMemo(() => {
     const pokemons: Pokemon[] = data?.pages.flatMap((p) => p.pokemons) ?? [];
