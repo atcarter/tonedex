@@ -4,6 +4,16 @@ Changes are listed newest first. Each entry notes the affected layer and the pri
 
 ---
 
+## 2027-01-02
+
+### Frontend
+- **New:** the dex page has a "Not caught" filter for signed-in users, first in the type filter row. It hides the Pokémon caught in this game, combines with the type filters (a Pokémon must match both) and, like them, covers the whole regional or national view, hides the section jumps and resets when the game or view changes. Marking a card caught removes it, and "No Pokémon left to catch here" shows when none remain. "clear" resets both kinds of filter. The chip is disabled until the caught list has loaded, so a slow or failed request never shows everything as uncaught.
+- **New:** signed-out visitors see "Sign in to track what you've caught" where the caught count would be. Signing in stays in the header. "Team builder" and "Compare" now wrap onto a second line together when the row is too narrow.
+- **Fix:** marking a Pokémon caught before the caught list has loaded no longer creates a one-entry list that passes for the full one. The card updates once the list arrives.
+- Tests: `e2e/caught-progress.spec.ts` covers the filter from the keyboard, and the filter and prompt at 375px with AA contrast in light and dark mode. `e2e/phone-screens.spec.ts` compares both on each phone in both modes.
+
+---
+
 ## 2027-01-01
 
 ### Backend

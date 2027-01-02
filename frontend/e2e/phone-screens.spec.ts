@@ -38,6 +38,32 @@ test.describe("Phone screens", ON_PHONE, () => {
     await shot(page, "dex");
   });
 
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`dex list, not caught only (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.route(`${API}/api/v1/caught_pokemons*`, (r) =>
+        r.fulfill({
+          contentType: "application/json",
+          body: JSON.stringify([{ id: 1, pokemon_id: DEX[0].id, game_id: 1 }]),
+        }),
+      );
+      await page.goto("/game/scarlet");
+      await page.getByRole("button", { name: "Not caught" }).tap();
+      await expect(page.locator("[data-dex]")).toHaveCount(2);
+      await shot(page, `dex-not-caught-${colorScheme}`);
+    });
+
+    test(`dex list, signed out (${colorScheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.addInitScript(() => localStorage.clear());
+      await page.goto("/game/scarlet");
+      await expect(
+        page.getByText("Sign in to track what you've caught"),
+      ).toBeVisible();
+      await shot(page, `dex-signed-out-${colorScheme}`);
+    });
+  }
+
   test("detail page with Previous and Next", async ({ page }) => {
     await page.goto("/game/scarlet/pokemon/floragato");
     await expect(

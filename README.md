@@ -6,7 +6,7 @@ A dex for the game you're actually playing. Pick a Pokémon game and browse its 
 
 ## Features
 
-- **Game-specific dex:** choose a game and scroll its regional dex, jump to any section of large dexes, and filter by type across the whole dex. A Regional/National toggle switches to every species in the game's data, including transfer-only ones, and mythical Pokémon carry a label.
+- **Game-specific dex:** choose a game and scroll its regional dex, jump to any section of large dexes, and filter by type, or to what you haven't caught, across the whole dex. A Regional/National toggle switches to every species in the game's data, including transfer-only ones, and mythical Pokémon carry a label.
 - **Detail pages:** types and abilities (accurate to the game's generation, with each ability's in-game description a tap away), a type-matchup chart for that game's generation that counts a matchup-changing ability (tagged when the Pokémon might have another), base stats, flavor text, the evolution chain (only the species the game has), where to catch it in that game (area, method, level range and encounter chance, with DLC areas labelled), and the moves learnable in that game with their learn levels. Previous and Next buttons, the arrow keys, or a sideways swipe on a phone move through the game's dex without going back to the list, or through your favorites or the compared pair when opened from there.
 - **Search:** one game-aware search bar with autocomplete and sprites.
 - **Compare:** two Pokémon side by side, with a shareable URL.
@@ -14,7 +14,7 @@ A dex for the game you're actually playing. Pick a Pokémon game and browse its 
 - **Shareable teams:** the team lives in the link, such as `/game/scarlet/team?members=sprigatito,pawmi`, and every add, remove or clear updates it. "Copy link" copies it, and opening someone's link shows their team. Each game's last team is remembered on the device and comes back when you open the team builder without a link.
 - **Readable links:** a game's pages are addressed by its name, such as `/game/scarlet`, `/game/scarlet/team` and `/game/scarlet/pokemon/sprigatito`. Older links by id, such as `/game/34`, still open and change to the name form.
 - **Game switching keeps your place:** switching games on the team builder stays on the team builder, and on a detail page stays on that Pokémon when the new game has it.
-- **Accounts:** sign in with Google to keep favorites (reorderable by mouse or touch drag, or by keyboard) and a caught tracker across devices.
+- **Accounts:** sign in with Google to keep favorites (reorderable by mouse or touch drag, or by keyboard) and a caught tracker, with a count for each dex, across devices.
 - **Phone layouts:** every page fits a 375px screen, and the header collapses to one row that hides while scrolling down.
 - **Dark mode** and accessibility work: AA contrast, keyboard-operable controls (previous/next included), focus management on navigation, and an axe audit of the detail, compare, team, favorites and 404 pages at desktop and phone widths, and of the detail, compare and team pages in dark mode on phones, in the end-to-end suite.
 

@@ -37,6 +37,13 @@ export const DexToggleSlot = styled.div`
   }
 `;
 
+// One flex item, so a long count or prompt wraps both links together
+export const PageLinks = styled.div`
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+`;
+
 export const Grid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -92,6 +99,13 @@ export const ErrorText = styled.p`
 
 export const CountText = styled.span`
   font-size: 0.875rem;
+  color: ${({ theme }) => theme.palette.text.secondary};
+`;
+
+export const EmptyText = styled.p`
+  margin: 0;
+  padding: 48px 24px;
+  text-align: center;
   color: ${({ theme }) => theme.palette.text.secondary};
 `;
 
