@@ -24,7 +24,13 @@ async function openSignedIn(page: Page) {
   await page.route(`${API}/api/v1/caught_pokemons*`, (r) => {
     if (r.request().method() === "POST") {
       const { pokemon_id } = r.request().postDataJSON();
-      caught.push({ id: caught.length + 1, pokemon_id, game_id: 1 });
+      const entry = { id: caught.length + 1, pokemon_id, game_id: 1 };
+      caught.push(entry);
+      return r.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify(entry),
+      });
     }
     return r.fulfill({
       contentType: "application/json",

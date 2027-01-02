@@ -90,7 +90,12 @@ function fakeServer() {
     (id) =>
       new Promise((resolve, reject) => requests.set(id, { resolve, reject })),
   );
-  vi.mocked(uncatchPokemon).mockResolvedValue(undefined);
+  vi.mocked(uncatchPokemon).mockImplementation(async (id) => {
+    saved.splice(
+      saved.findIndex((c) => c.id === id),
+      1,
+    );
+  });
   // Long enough for a refetch to land and render
   const settle = (respond: () => void) =>
     act(async () => {
@@ -149,9 +154,11 @@ describe("GamePage marking cards in quick succession", () => {
 
     await server.save(1);
     expect(shown()).toEqual(["quaxly"]);
+    expect(getCaughtPokemons).toHaveBeenCalledTimes(1);
 
     await server.save(2);
     expect(shown()).toEqual(["quaxly"]);
+    expect(getCaughtPokemons).toHaveBeenCalledTimes(2);
     expect(screen.getByText(/2 \/ 3 caught/)).toBeVisible();
   });
 
@@ -166,15 +173,24 @@ describe("GamePage marking cards in quick succession", () => {
         screen.getByRole("button", { name: `mark ${name} caught` }),
       ).toHaveAttribute("aria-pressed", "true");
     }
+  });
 
-    // The refetch after the last one brings the saved ids, so it can be undone
+  it("undoes the first while the second is still in flight", async () => {
+    const server = await markTwoWithFilterOn();
+    await server.save(1);
+    fireEvent.click(screen.getByRole("button", { name: "Not caught" }));
+
+    const marker = (name: string) =>
+      screen.getByRole("button", { name: `mark ${name} caught` });
+    fireEvent.click(marker("sprigatito"));
+    await server.idle();
+    expect(uncatchPokemon).toHaveBeenCalledWith(101, "test-jwt");
+    expect(marker("sprigatito")).toHaveAttribute("aria-pressed", "false");
+    expect(marker("fuecoco")).toHaveAttribute("aria-pressed", "true");
+
     await server.save(2);
-    fireEvent.click(
-      screen.getByRole("button", { name: "mark fuecoco caught" }),
-    );
-    await waitFor(() =>
-      expect(uncatchPokemon).toHaveBeenCalledWith(102, "test-jwt"),
-    );
+    expect(marker("sprigatito")).toHaveAttribute("aria-pressed", "false");
+    expect(marker("fuecoco")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("brings back only the one that failed", async () => {

@@ -22,12 +22,19 @@ export function useCaughtMutations(gameId: number) {
     // Optimistic update: add entry to cache immediately
     onMutate: async (pokemonId) => {
       await queryClient.cancelQueries({ queryKey: ["caught", gameId] });
-      // Temporary entry with id=-1; server response replaces it on settle.
+      // Temporary entry with id=-1; the saved entry replaces it on success.
       // Before the list loads, leave it unset: one entry would pass for all of it.
       queryClient.setQueryData<CaughtEntry[]>(
         ["caught", gameId],
         (old) =>
           old && [...old, { id: -1, pokemon_id: pokemonId, game_id: gameId }],
+      );
+    },
+    onSuccess: (saved, pokemonId) => {
+      queryClient.setQueryData<CaughtEntry[]>(["caught", gameId], (old) =>
+        old?.map((c) =>
+          c.id === -1 && c.pokemon_id === pokemonId ? saved : c,
+        ),
       );
     },
     onError: (_err, pokemonId) => {
