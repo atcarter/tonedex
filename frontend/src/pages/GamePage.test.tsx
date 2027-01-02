@@ -4,7 +4,7 @@ import { ThemeProvider as SCThemeProvider } from "styled-components";
 import { ThemeProvider } from "@mui/material/styles";
 import { GamePage } from "./GamePage";
 import { buildTheme } from "../theme";
-import type { GameResponse, Pokemon } from "../types";
+import type { CaughtEntry, GameResponse, Pokemon } from "../types";
 
 vi.mock("../hooks/useAppContext", () => ({ useAppContext: vi.fn() }));
 vi.mock("../hooks/useGames", () => ({ useGames: vi.fn() }));
@@ -95,19 +95,20 @@ function setup({
   pages = [gamePage(POKEMONS)],
   hasNextPage = false,
   route = "/game/scarlet",
-  caught = [] as { id: number; pokemon_id: number; game_id: number }[],
+  caught = [] as CaughtEntry[] | null,
+  signedIn = true,
   gamesQuery = { data: [SCARLET] } as object,
 } = {}) {
   const fetchNextPage = vi.fn();
   mockUseAppContext.mockReturnValue({
     setSelectedGame: vi.fn(),
-    currentUser: { id: 1 },
+    currentUser: signedIn ? { id: 1 } : null,
   } as unknown as ReturnType<typeof useAppContext>);
   mockUseGames.mockReturnValue(
     gamesQuery as unknown as ReturnType<typeof useGames>,
   );
   mockUseCaughtPokemons.mockReturnValue({
-    data: caught,
+    data: caught ?? undefined,
   } as unknown as ReturnType<typeof useCaughtPokemons>);
   mockUseGame.mockReturnValue({
     data: { pages, pageParams: [0] },
@@ -239,6 +240,112 @@ describe("GamePage filtering", () => {
     });
 
     await waitFor(() => expect(fetchNextPage).toHaveBeenCalled());
+  });
+});
+
+describe("GamePage not-caught filter", () => {
+  const CAUGHT = [{ id: 10, pokemon_id: 1, game_id: 1 }];
+  const chip = () => screen.getByRole("button", { name: "Not caught" });
+
+  it("hides caught Pokémon while on", () => {
+    setup({ caught: [...CAUGHT, { id: 11, pokemon_id: 2, game_id: 99 }] });
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(chip());
+    expect(chip()).toHaveAttribute("aria-pressed", "true");
+    // Fuecoco is caught in another game only
+    expect(cardNames()).toEqual(["fuecoco", "quaquaval"]);
+
+    fireEvent.click(chip());
+    expect(cardNames()).toEqual(["sprigatito", "fuecoco", "quaquaval"]);
+  });
+
+  it("combines with a type filter, and clear resets both", () => {
+    setup({ caught: CAUGHT });
+    fireEvent.click(chip());
+    fireEvent.click(screen.getByText("water"));
+    expect(cardNames()).toEqual(["quaquaval"]);
+
+    fireEvent.click(screen.getByText("clear"));
+    expect(cardNames()).toEqual(["sprigatito", "fuecoco", "quaquaval"]);
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("fetches the remaining pages and hides quick-jump sections", async () => {
+    const { fetchNextPage } = setup({ hasNextPage: true, caught: CAUGHT });
+    fireEvent.click(chip());
+
+    await waitFor(() => expect(fetchNextPage).toHaveBeenCalled());
+    expect(
+      screen.queryByRole("button", { name: "1–50" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("resets when the dex view changes", () => {
+    setup({ caught: CAUGHT });
+    fireEvent.click(chip());
+    fireEvent.click(screen.getByRole("button", { name: "National" }));
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+    expect(cardNames()).toEqual(["sprigatito", "fuecoco", "quaquaval"]);
+  });
+
+  it("is disabled, with no count, until the caught list is known", () => {
+    setup({ caught: null });
+    expect(chip()).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(/\d caught/)).not.toBeInTheDocument();
+  });
+
+  it("counts zero once the caught list is known to be empty", () => {
+    setup({ caught: [] });
+    expect(screen.getByText(/0 \/ 400 caught/)).toBeVisible();
+  });
+
+  it("says so when nothing is left to catch", () => {
+    setup({
+      caught: POKEMONS.map((p) => ({ id: p.id, pokemon_id: p.id, game_id: 1 })),
+    });
+    fireEvent.click(chip());
+    expect(screen.queryAllByTestId("card")).toHaveLength(0);
+    expect(screen.getByText("No Pokémon left to catch here")).toBeVisible();
+  });
+
+  it("says so when every Pokémon of the selected types is caught", () => {
+    setup({ caught: [{ id: 10, pokemon_id: 3, game_id: 1 }] });
+    fireEvent.click(chip());
+    fireEvent.click(screen.getByText("water"));
+    expect(screen.queryAllByTestId("card")).toHaveLength(0);
+    expect(screen.getByText("No Pokémon left to catch here")).toBeVisible();
+  });
+
+  it("shows no message when nothing matches the selected types", () => {
+    setup({ caught: CAUGHT });
+    fireEvent.click(chip());
+    fireEvent.click(screen.getByText("fire"));
+    fireEvent.click(screen.getByText("water"));
+    expect(screen.queryAllByTestId("card")).toHaveLength(0);
+    expect(screen.queryByText(/left to catch/)).not.toBeInTheDocument();
+  });
+
+  it("holds the empty message while pages are still loading", () => {
+    setup({
+      hasNextPage: true,
+      caught: POKEMONS.map((p) => ({ id: p.id, pokemon_id: p.id, game_id: 1 })),
+    });
+    fireEvent.click(chip());
+    expect(screen.queryByText(/left to catch/)).not.toBeInTheDocument();
+  });
+});
+
+describe("GamePage signed out", () => {
+  it("shows the sign-in prompt in place of the count and the filter", () => {
+    setup({ signedIn: false, caught: null });
+    expect(
+      screen.getByText("Sign in to track what you've caught"),
+    ).toBeVisible();
+    expect(screen.queryByText(/\d caught/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Not caught" }),
+    ).not.toBeInTheDocument();
   });
 });
 

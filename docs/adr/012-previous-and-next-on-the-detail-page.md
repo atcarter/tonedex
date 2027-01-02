@@ -35,7 +35,7 @@ Moving from one Pokémon to the next meant going Back to the list and opening th
 
 **Favorites and Compare move through their own list.** A detail page opened from Favorites steps through the favorites list in its saved order; one opened from Compare swaps between the two compared Pokémon. It is the same `go()` with a different neighbor source: the opening link puts `state.origin` (`{from: "favorites"}` or `{from: "compare", pair}`) in history state, every move carries it, and `useNeighbors` derives the neighbors from that list (the `useFavorites` cache, or the pair) instead of the API's. Moves stay on `/pokemon/<name>`. History state survives a reload but not a copied link, which then opens without previous/next, like a search hit. An evolution link pushes without the origin, so it leaves the list.
 
-**Scope:** without an origin, controls show only on a game route whose response names a neighbor, so a search hit the game doesn't have and alternate forms have none. There is no wrap-around from the last Pokémon to the first. A type filter on the list is component state, not in the URL, so "next" follows the whole view. A response without `neighbors` (an API older than the SPA) shows no controls.
+**Scope:** without an origin, controls show only on a game route whose response names a neighbor, so a search hit the game doesn't have and alternate forms have none. There is no wrap-around from the last Pokémon to the first. A type or "Not caught" filter on the list is component state, not in the URL, so "next" follows the whole view. A response without `neighbors` (an API older than the SPA) shows no controls.
 
 ## Consequences
 

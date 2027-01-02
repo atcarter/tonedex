@@ -18,6 +18,7 @@ import {
   PageWrapper,
   FilterBar,
   DexToggleSlot,
+  PageLinks,
   Grid,
   Sentinel,
   LoadingContainer,
@@ -25,6 +26,7 @@ import {
   RedSpinner,
   ErrorText,
   CountText,
+  EmptyText,
   CaughtCounter,
   CaughtDot,
   TypeFilters,
@@ -34,6 +36,14 @@ import {
   BackToTop,
   SeedingBanner,
 } from "./GamePage.styles";
+
+// Shared by every chip in the filter row
+const FILTER_CHIP_SX = {
+  height: "22px",
+  fontSize: "0.7rem",
+  cursor: "pointer",
+  "& .MuiChip-label": { px: "8px" },
+};
 
 export function GamePage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -58,9 +68,13 @@ export function GamePage() {
     isFetchingNextPage,
   } = useGame(numericGameId, dex);
 
-  const { data: caught = [] } = useCaughtPokemons(numericGameId);
+  const { data: caught } = useCaughtPokemons(numericGameId);
 
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  const [notCaughtSelected, setNotCaughtSelected] = useState(false);
+  // Without the caught list, every Pokémon would look uncaught
+  const caughtKnown = !!currentUser && caught !== undefined;
+  const notCaughtOnly = notCaughtSelected && caughtKnown;
   const viewKey = `${numericGameId}:${dex}`;
   const [prevViewKey, setPrevViewKey] = useState(viewKey);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -74,6 +88,7 @@ export function GamePage() {
   if (prevViewKey !== viewKey) {
     setPrevViewKey(viewKey);
     setSelectedTypes([]);
+    setNotCaughtSelected(false);
     setRestoreTarget(Number(searchParams.get("loaded")) || 0);
   }
 
@@ -100,10 +115,10 @@ export function GamePage() {
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  // An active type filter means the user is searching the whole dex — pull
+  // An active filter means the user is searching the whole dex — pull
   // the remaining pages so matches aren't limited to what's been scrolled
   // past. (Name lookups live in the AppBar search, which navigates directly.)
-  const filterActive = selectedTypes.length > 0;
+  const filterActive = selectedTypes.length > 0 || notCaughtOnly;
   useEffect(() => {
     if (filterActive && hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
@@ -177,13 +192,22 @@ export function GamePage() {
   }, [loadedOffset, setSearchParams]);
 
   const availableTypes: string[] = data?.pages[0]?.available_types ?? [];
+  const caughtIds = useMemo(
+    () =>
+      new Set(
+        caught
+          ?.filter((c) => c.game_id === numericGameId)
+          .map((c) => c.pokemon_id),
+      ),
+    [caught, numericGameId],
+  );
   // Caught entries count only when the Pokémon is in the list being shown
-  const caughtInView = useMemo(() => {
-    const ids = new Set(data?.pages[0]?.pokemon_ids ?? []);
-    return caught.filter(
-      (c) => c.game_id === numericGameId && ids.has(c.pokemon_id),
-    ).length;
-  }, [data, caught, numericGameId]);
+  const caughtInView = useMemo(
+    () =>
+      (data?.pages[0]?.pokemon_ids ?? []).filter((id) => caughtIds.has(id))
+        .length,
+    [data, caughtIds],
+  );
   const pagination = data?.pages[data.pages.length - 1]?.pagination ?? null;
 
   const toggleType = useCallback((type: string) => {
@@ -194,16 +218,21 @@ export function GamePage() {
     });
   }, []);
 
-  const filtered = useMemo(() => {
+  const typeMatches = useMemo(() => {
     const pokemons: Pokemon[] = data?.pages.flatMap((p) => p.pokemons) ?? [];
-    return pokemons.filter(
-      (p) =>
-        selectedTypes.length === 0 ||
-        selectedTypes.every((t) => p.types.includes(t)),
+    return pokemons.filter((p) =>
+      selectedTypes.every((t) => p.types.includes(t)),
     );
   }, [data, selectedTypes]);
+  const filtered = useMemo(
+    () =>
+      notCaughtOnly
+        ? typeMatches.filter((p) => !caughtIds.has(p.id))
+        : typeMatches,
+    [typeMatches, notCaughtOnly, caughtIds],
+  );
 
-  // Only large dexes get quick-jump sections; hidden while type-filtering
+  // Only large dexes get quick-jump sections; hidden while filtering
   // (filtered results don't align with dex-number sections)
   const sections = dexSections(data?.pages[0]?.dex_numbers ?? []);
 
@@ -254,47 +283,71 @@ export function GamePage() {
             {filterActive && hasNextPage && " — searching entire dex…"}
           </CountText>
         )}
-        {currentUser && pagination && pagination.total > 0 && (
+        {caughtKnown && pagination && pagination.total > 0 && (
           <CaughtCounter>
             <CaughtDot>●</CaughtDot>
             {caughtInView} / {pagination.total} caught
           </CaughtCounter>
         )}
-        <Button
-          size="small"
-          component={Link}
-          to={`/game/${slug}/team${dexSearch(dex)}`}
-          sx={{ ml: "auto", fontWeight: 700, flexShrink: 0 }}
-        >
-          Team builder
-        </Button>
-        <Button
-          size="small"
-          component={Link}
-          to="/compare"
-          sx={{ fontWeight: 700, flexShrink: 0 }}
-        >
-          Compare
-        </Button>
+        {!currentUser && pagination && pagination.total > 0 && (
+          <CountText>Sign in to track what you've caught</CountText>
+        )}
+        <PageLinks>
+          <Button
+            size="small"
+            component={Link}
+            to={`/game/${slug}/team${dexSearch(dex)}`}
+            sx={{ fontWeight: 700, flexShrink: 0 }}
+          >
+            Team builder
+          </Button>
+          <Button
+            size="small"
+            component={Link}
+            to="/compare"
+            sx={{ fontWeight: 700, flexShrink: 0 }}
+          >
+            Compare
+          </Button>
+        </PageLinks>
       </FilterBar>
 
       {availableTypes.length > 0 && (
         <TypeFilters>
           {/* First, so it's reachable without scrolling */}
-          {selectedTypes.length > 0 && (
+          {filterActive && (
             <Chip
               label="clear"
               size="small"
-              onClick={() => setSelectedTypes([])}
+              onClick={() => {
+                setSelectedTypes([]);
+                setNotCaughtSelected(false);
+              }}
               sx={{
-                height: "22px",
-                fontSize: "0.7rem",
-                cursor: "pointer",
+                ...FILTER_CHIP_SX,
                 bgcolor: "transparent",
                 color: "text.secondary",
                 border: "2px solid",
                 borderColor: "divider",
-                "& .MuiChip-label": { px: "8px" },
+              }}
+            />
+          )}
+          {currentUser && (
+            <Chip
+              label="Not caught"
+              size="small"
+              color={notCaughtOnly ? "primary" : "default"}
+              disabled={!caughtKnown}
+              aria-pressed={notCaughtOnly}
+              onClick={() => setNotCaughtSelected((prev) => !prev)}
+              sx={{
+                ...FILTER_CHIP_SX,
+                fontWeight: 700,
+                border: "2px solid",
+                ...(notCaughtOnly
+                  ? { borderColor: "primary.main" }
+                  : { bgcolor: "transparent", borderColor: "text.secondary" }),
+                "&.Mui-focusVisible": { borderColor: "text.primary" },
               }}
             />
           )}
@@ -308,16 +361,13 @@ export function GamePage() {
                 size="small"
                 onClick={() => toggleType(type)}
                 sx={{
-                  height: "22px",
-                  fontSize: "0.7rem",
+                  ...FILTER_CHIP_SX,
                   fontWeight: 700,
                   textTransform: "capitalize",
-                  cursor: "pointer",
                   bgcolor: selected ? c.bg : "transparent",
                   color: selected ? c.color : c.bg,
                   border: `2px solid ${c.bg}`,
                   opacity: selectedTypes.length === 2 && !selected ? 0.4 : 1,
-                  "& .MuiChip-label": { px: "8px" },
                   "&:hover": {
                     bgcolor: selected ? c.bg : `${c.bg}22`,
                   },
@@ -355,6 +405,10 @@ export function GamePage() {
           </div>
         ))}
       </Grid>
+      {notCaughtOnly &&
+        typeMatches.length > 0 &&
+        filtered.length === 0 &&
+        !hasNextPage && <EmptyText>No Pokémon left to catch here</EmptyText>}
 
       <BackToTop
         aria-label="back to top"

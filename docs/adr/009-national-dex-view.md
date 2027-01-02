@@ -28,7 +28,7 @@ Storage stays in `game_pokemons`: `regional boolean NOT NULL DEFAULT true`, a nu
 
 `SeedNationalDexJob` (Sidekiq, ADR-002) fills every unstamped game in one pass over the national dex's species, loading one cached payload at a time and inserting with `ON CONFLICT DO NOTHING`, so a national link never changes a regional row. The first `?dex=national` request for an unstamped game enqueues it behind one `enqueue_once` lock and shows a seeding state until the stamp lands.
 
-The SPA keeps the view in the URL (`?dex=national`, ADR-005) and the query key (`["game", gameId, dex]`). The toggle governs the dex page, the team builder's picker, the caught counter (it counts caught Pokémon in the view only) and the detail page's number.
+The SPA keeps the view in the URL (`?dex=national`, ADR-005) and the query key (`["game", gameId, dex]`). The toggle governs the dex page, the team builder's picker, the caught counter (it counts caught Pokémon in the view only), the "Not caught" filter and the detail page's number.
 
 ## Consequences
 

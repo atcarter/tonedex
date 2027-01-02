@@ -218,7 +218,7 @@ export function PokemonCard({
     if (existing) {
       // Guard against double-clicking while an optimistic catch_ is in flight.
       // The temporary entry uses id=-1 until the server responds; calling
-      // uncatch(-1) would 404. Wait for onSettled to replace it with a real id.
+      // uncatch(-1) would 404. Wait for onSuccess to replace it with a real id.
       if (existing.id === -1) return;
       uncatch.mutate(existing.id);
     } else {
