@@ -4,6 +4,23 @@ Changes are listed newest first. Each entry notes the affected layer and the pri
 
 ---
 
+## 2027-01-01
+
+### Backend
+- **Security:** nokogiri 1.19.7 → 1.19.8, action_text-trix 2.1.19 → 2.1.20, omniauth 2.3.1 → 2.4.3, bootsnap 1.26.2 → 1.27.1, crass 1.0.9 → 1.0.10, simplecov 1.3.2 → 1.3.3, debug 1.11.1 → 1.11.2, msgpack 1.8.7 → 1.8.8 and rdoc 8.1.0 → 8.2.0, each the first release that clears its bundler-audit advisories. thruster 0.1.28 → 0.1.29 clears the HIGH Go stdlib and golang.org/x/net findings Trivy reported in the `thrust` binary. (OWASP A06 — Vulnerable and Outdated Components)
+- **Security:** Ruby 4.0.10 → 4.1.0, in the base image (`ruby:4.1.0-slim`) and `backend/.ruby-version`. Ruby bundles its own copy of debug outside the app's bundle; 4.0.10 ships the vulnerable 1.11.1 and 4.1.0 ships 1.13.3. `BUNDLED WITH` moves to 4.1.4, the Bundler that ships with Ruby 4.1.0. No application code changes.
+- **Chore:** pg 1.7.1, puma 8.2.0, sidekiq 8.1.8, googleauth 1.17.10, jwt 3.4.0 and redis 6.1.1, with their dependencies. jwt 3.4.0 logs a deprecation warning for HS256 secrets under 32 bytes; `openssl rand -hex 64`, which `.env.example` recommends for `JWT_SECRET`, is well over that.
+
+### Frontend
+- **Security:** minimatch 11.0.4 → 11.0.25 and its dependency `@isaacs/nonrecursive-glob-match` 1.0.3 → 1.1.13, lockfile only. `npm audit` reports no vulnerabilities. Both are development dependencies (ESLint and typescript-eslint).
+- **Chore:** 17 minor and patch updates, including Vite 8.4, ESLint 10.17, `@sentry/react` 11.29 and Playwright 1.66, plus `@testing-library/jest-dom` 8, which now requires Vitest 5.
+- Tests: the five Android phone screenshot baselines are re-rendered. Playwright 1.66's Chromium draws the edges of text slightly differently; bumping Playwright alone gives identical images, and no layout moved. The iPhone baselines are unchanged.
+
+### CI/Security
+- **Chore:** `actions/setup-node` v7.2.0 and `ruby/setup-ruby` v1.350.0, the first release that can install Ruby 4.1.0.
+
+---
+
 ## 2026-12-03
 
 ### Frontend
