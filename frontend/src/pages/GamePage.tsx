@@ -218,14 +218,19 @@ export function GamePage() {
     });
   }, []);
 
-  const filtered = useMemo(() => {
+  const typeMatches = useMemo(() => {
     const pokemons: Pokemon[] = data?.pages.flatMap((p) => p.pokemons) ?? [];
-    return pokemons.filter(
-      (p) =>
-        selectedTypes.every((t) => p.types.includes(t)) &&
-        !(notCaughtOnly && caughtIds.has(p.id)),
+    return pokemons.filter((p) =>
+      selectedTypes.every((t) => p.types.includes(t)),
     );
-  }, [data, selectedTypes, notCaughtOnly, caughtIds]);
+  }, [data, selectedTypes]);
+  const filtered = useMemo(
+    () =>
+      notCaughtOnly
+        ? typeMatches.filter((p) => !caughtIds.has(p.id))
+        : typeMatches,
+    [typeMatches, notCaughtOnly, caughtIds],
+  );
 
   // Only large dexes get quick-jump sections; hidden while filtering
   // (filtered results don't align with dex-number sections)
@@ -278,7 +283,7 @@ export function GamePage() {
             {filterActive && hasNextPage && " — searching entire dex…"}
           </CountText>
         )}
-        {currentUser && pagination && pagination.total > 0 && (
+        {caughtKnown && pagination && pagination.total > 0 && (
           <CaughtCounter>
             <CaughtDot>●</CaughtDot>
             {caughtInView} / {pagination.total} caught
@@ -400,9 +405,10 @@ export function GamePage() {
           </div>
         ))}
       </Grid>
-      {notCaughtOnly && filtered.length === 0 && !hasNextPage && (
-        <EmptyText>No Pokémon left to catch here</EmptyText>
-      )}
+      {notCaughtOnly &&
+        typeMatches.length > 0 &&
+        filtered.length === 0 &&
+        !hasNextPage && <EmptyText>No Pokémon left to catch here</EmptyText>}
 
       <BackToTop
         aria-label="back to top"

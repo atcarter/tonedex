@@ -289,9 +289,15 @@ describe("GamePage not-caught filter", () => {
     expect(cardNames()).toEqual(["sprigatito", "fuecoco", "quaquaval"]);
   });
 
-  it("is disabled until the caught list is known", () => {
+  it("is disabled, with no count, until the caught list is known", () => {
     setup({ caught: null });
     expect(chip()).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(/\d caught/)).not.toBeInTheDocument();
+  });
+
+  it("counts zero once the caught list is known to be empty", () => {
+    setup({ caught: [] });
+    expect(screen.getByText(/0 \/ 400 caught/)).toBeVisible();
   });
 
   it("says so when nothing is left to catch", () => {
@@ -301,6 +307,23 @@ describe("GamePage not-caught filter", () => {
     fireEvent.click(chip());
     expect(screen.queryAllByTestId("card")).toHaveLength(0);
     expect(screen.getByText("No Pokémon left to catch here")).toBeVisible();
+  });
+
+  it("says so when every Pokémon of the selected types is caught", () => {
+    setup({ caught: [{ id: 10, pokemon_id: 3, game_id: 1 }] });
+    fireEvent.click(chip());
+    fireEvent.click(screen.getByText("water"));
+    expect(screen.queryAllByTestId("card")).toHaveLength(0);
+    expect(screen.getByText("No Pokémon left to catch here")).toBeVisible();
+  });
+
+  it("shows no message when nothing matches the selected types", () => {
+    setup({ caught: CAUGHT });
+    fireEvent.click(chip());
+    fireEvent.click(screen.getByText("fire"));
+    fireEvent.click(screen.getByText("water"));
+    expect(screen.queryAllByTestId("card")).toHaveLength(0);
+    expect(screen.queryByText(/left to catch/)).not.toBeInTheDocument();
   });
 
   it("holds the empty message while pages are still loading", () => {

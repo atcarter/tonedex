@@ -100,7 +100,7 @@ The team builder's URL holds the team: `?members=` lists species names in team o
 ["encounters", pokemonId, gameId] — where to catch it in a game (polls every 5s while pending)
 ["suggestions", query]        — as-you-type search suggestions (staleTime: 5 min)
 ["favorites"]                 — user's favorites (auth-gated, staleTime: 0)
-["caught", gameId]            — caught pokémon for a game (auth-gated, staleTime: 0)
+["caught", gameId]            — caught pokémon for a game (auth-gated, staleTime: 0, not refetched while a change is in flight)
 ```
 
 ---
@@ -118,7 +118,7 @@ Each game page has two views (ADR-009), chosen by `?dex=national` in the SPA URL
 - `SeedNationalDexJob` fills every game whose `games.national_seeded_at` is null in one pass over the national dex's species, one cached payload at a time, and then stamps that column. The first `?dex=national` request for such a game enqueues it once (one Redis lock for the whole pass), and the view returns an empty list with `seeding: true` until the stamp is set. `rails pokedex:seed_national` enqueues it by hand (`FORCE=1` reseeds every game). A regional link promotes a national-only row; a national link never changes an existing row.
 - `pokemons.mythical` (from `/pokemon-species/{id}` → `is_mythical`) labels mostly event-only species in both views.
 - Page one of either view also carries `pokemon_ids` and `dex_numbers` for the whole view. The caught counter counts only caught Pokémon in `pokemon_ids` (signed out, a sign-in prompt takes its place), and the dex-section jumps bucket `dex_numbers`, which are sparse nationally. The team builder's picker and the detail page's number (`GET /api/v1/pokemon/:id?game_id=&dex=`) follow the same `?dex=` parameter.
-- The list's filters (types, and "Not caught" when signed in) are client-side component state: an active one fetches the view's remaining pages and hides the jumps, and both reset when the game or view changes. "Not caught" stays disabled while `["caught", gameId]` has no data, since an unknown list would read as nothing caught.
+- The list's filters (types, and "Not caught" when signed in) are client-side component state: an active one fetches the view's remaining pages and hides the jumps, and both reset when the game or view changes. "Not caught" stays disabled and the caught counter hidden while `["caught", gameId]` has no data, since an unknown list would read as nothing caught.
 
 ## Data Flow: Abilities on the Detail Page
 
