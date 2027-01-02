@@ -2,7 +2,7 @@
 # check=error=true
 
 # Literal tag: Dependabot can't read ARG. Bump backend/.ruby-version with it.
-FROM docker.io/library/ruby:4.0.10-slim AS base
+FROM docker.io/library/ruby:4.1.0-slim AS base
 
 WORKDIR /rails
 
