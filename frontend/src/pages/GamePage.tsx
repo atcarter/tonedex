@@ -35,6 +35,14 @@ import {
   SeedingBanner,
 } from "./GamePage.styles";
 
+// Shared by every chip in the filter row
+const FILTER_CHIP_SX = {
+  height: "22px",
+  fontSize: "0.7rem",
+  cursor: "pointer",
+  "& .MuiChip-label": { px: "8px" },
+};
+
 export function GamePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { setSelectedGame, currentUser } = useAppContext();
@@ -58,7 +66,7 @@ export function GamePage() {
     isFetchingNextPage,
   } = useGame(numericGameId, dex);
 
-  const { data: caught = [] } = useCaughtPokemons(numericGameId);
+  const { data: caught } = useCaughtPokemons(numericGameId);
 
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const viewKey = `${numericGameId}:${dex}`;
@@ -177,13 +185,22 @@ export function GamePage() {
   }, [loadedOffset, setSearchParams]);
 
   const availableTypes: string[] = data?.pages[0]?.available_types ?? [];
+  const caughtIds = useMemo(
+    () =>
+      new Set(
+        caught
+          ?.filter((c) => c.game_id === numericGameId)
+          .map((c) => c.pokemon_id),
+      ),
+    [caught, numericGameId],
+  );
   // Caught entries count only when the Pokémon is in the list being shown
-  const caughtInView = useMemo(() => {
-    const ids = new Set(data?.pages[0]?.pokemon_ids ?? []);
-    return caught.filter(
-      (c) => c.game_id === numericGameId && ids.has(c.pokemon_id),
-    ).length;
-  }, [data, caught, numericGameId]);
+  const caughtInView = useMemo(
+    () =>
+      (data?.pages[0]?.pokemon_ids ?? []).filter((id) => caughtIds.has(id))
+        .length,
+    [data, caughtIds],
+  );
   const pagination = data?.pages[data.pages.length - 1]?.pagination ?? null;
 
   const toggleType = useCallback((type: string) => {
@@ -287,14 +304,11 @@ export function GamePage() {
               size="small"
               onClick={() => setSelectedTypes([])}
               sx={{
-                height: "22px",
-                fontSize: "0.7rem",
-                cursor: "pointer",
+                ...FILTER_CHIP_SX,
                 bgcolor: "transparent",
                 color: "text.secondary",
                 border: "2px solid",
                 borderColor: "divider",
-                "& .MuiChip-label": { px: "8px" },
               }}
             />
           )}
@@ -308,16 +322,13 @@ export function GamePage() {
                 size="small"
                 onClick={() => toggleType(type)}
                 sx={{
-                  height: "22px",
-                  fontSize: "0.7rem",
+                  ...FILTER_CHIP_SX,
                   fontWeight: 700,
                   textTransform: "capitalize",
-                  cursor: "pointer",
                   bgcolor: selected ? c.bg : "transparent",
                   color: selected ? c.color : c.bg,
                   border: `2px solid ${c.bg}`,
                   opacity: selectedTypes.length === 2 && !selected ? 0.4 : 1,
-                  "& .MuiChip-label": { px: "8px" },
                   "&:hover": {
                     bgcolor: selected ? c.bg : `${c.bg}22`,
                   },
