@@ -17,13 +17,12 @@ export function useCaughtMutations(gameId: number) {
         "caught",
         gameId,
       ]);
-      // Temporary entry with id=-1; server response replaces it on settle
+      // Temporary entry with id=-1; server response replaces it on settle.
+      // Before the list loads, leave it unset: one entry would pass for all of it.
       queryClient.setQueryData<CaughtEntry[]>(
         ["caught", gameId],
-        (old = []) => [
-          ...old,
-          { id: -1, pokemon_id: pokemonId, game_id: gameId },
-        ],
+        (old) =>
+          old && [...old, { id: -1, pokemon_id: pokemonId, game_id: gameId }],
       );
       return { previous };
     },
